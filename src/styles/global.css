@@ -23,11 +23,15 @@ body {
 
 .app {
   display: grid;
-  grid-template-rows: 1fr var(--statusbar-height);
+  grid-template-rows: var(--titlebar-height) 1fr var(--statusbar-height);
+  /* minmax(0, …): an auto column grows to fit wide content and pushes the window buttons off-screen. */
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
 }
 
 .app__body {
   display: flex;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }

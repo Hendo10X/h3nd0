@@ -140,13 +140,9 @@
   transform: rotate(90deg);
 }
 
-.tree-row__dot {
+.tree-row__spacer {
   flex: none;
-  width: 6px;
-  height: 6px;
-  margin: 0 3px;
-  border-radius: 50%;
-  opacity: 0.8;
+  width: 12px;
 }
 
 .sidebar__tabs {

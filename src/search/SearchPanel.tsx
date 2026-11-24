@@ -3,6 +3,7 @@ import { isFsError } from "../core/fs";
 import { basename } from "../core/platform";
 import { cancelSearch, searchProject, type FileMatches, type LineMatch, type SearchQuery, type SearchSummary } from "../core/search";
 import type { RevealTarget } from "../editor/Editor";
+import { FileIcon } from "../ui/icons";
 import { highlight } from "./highlight";
 import "./search.css";
 
@@ -161,6 +162,7 @@ export function SearchPanel(props: SearchPanelProps) {
                   <svg class="tree-row__chevron" classList={{ "tree-row__chevron--open": open() }} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
                     <path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" stroke-width="1.3" />
                   </svg>
+                  <FileIcon path={name} />
                   <span class="search-file__name">{name}</span>
                   <span class="search-file__dir">{dir}</span>
                   <span class="search-file__count">{count}</span>

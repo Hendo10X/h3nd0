@@ -57,6 +57,13 @@ const coreExtensions = [
   h3nd0Theme,
 ];
 
+let lastFocused: EditorView | null = null;
+
+// The editor menu commands act on: the most recently focused one that still exists.
+export function activeEditor(): EditorView | null {
+  return lastFocused;
+}
+
 // Shared by every state: states outlive views and may be shown in another pane.
 const languageSlot = new Compartment();
 
@@ -133,6 +140,9 @@ export function Editor(props: EditorProps) {
         if (transactions.some((tr) => tr.selection || tr.docChanged)) report();
       },
     });
+    view.contentDOM.addEventListener("focus", () => {
+      lastFocused = view ?? null;
+    });
     show(props.path);
   });
 
@@ -154,6 +164,7 @@ export function Editor(props: EditorProps) {
 
   onCleanup(() => {
     if (view && shownPath !== undefined) props.documents.saveState(shownPath, view.state);
+    if (lastFocused === view) lastFocused = null;
     view?.destroy();
   });
 

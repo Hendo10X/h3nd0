@@ -34,6 +34,7 @@
   --radius-control: 6px;
   --radius-floating: 10px;
   --statusbar-height: 24px;
+  --titlebar-height: 36px;
 
   --shadow-floating:
     inset 0 0 0 1px #ffffff08,

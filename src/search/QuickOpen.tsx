@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { fuzzyFilter } from "./fuzzy";
+import { FileIcon } from "../ui/icons";
 import { highlight, positionsToRanges } from "./highlight";
 import "./search.css";
 
@@ -89,6 +90,7 @@ export function QuickOpen(props: QuickOpenProps) {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(index())}
                 >
+                  <FileIcon path={label} />
                   <span class="palette__name">{highlight(name, positionsToRanges(positions, nameStart, name.length))}</span>
                   <span class="palette__dir">{highlight(dir, positionsToRanges(positions, 0, dir.length))}</span>
                 </li>

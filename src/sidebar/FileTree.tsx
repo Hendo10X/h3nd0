@@ -1,7 +1,7 @@
 import { For, Show, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { isFsError, listDir, onFsChanged, type DirEntry } from "../core/fs";
-import { languageForPath } from "../editor/languages";
+import { FileIcon, FolderIcon } from "../ui/icons";
 
 interface FileTreeProps {
   root: string;
@@ -63,9 +63,15 @@ export function FileTree(props: FileTreeProps) {
             >
               <Show
                 when={entry.isDir}
-                fallback={<span class="tree-row__dot" style={{ background: `var(${languageForPath(entry.name).accentVar})` }} />}
+                fallback={
+                  <>
+                    <span class="tree-row__spacer" />
+                    <FileIcon path={entry.name} />
+                  </>
+                }
               >
                 <ChevronIcon open={Boolean(tree.expanded[entry.path])} />
+                <FolderIcon open={Boolean(tree.expanded[entry.path])} />
               </Show>
               <span class="tree-row__name">{entry.name}</span>
             </div>

@@ -12,6 +12,10 @@ export interface WorkspaceApi {
   closeTab(paneId: string, path: string): void;
   setRatio(splitId: string, ratio: number): void;
   reportCursor(cursor: CursorInfo): void;
+  hasWorkspace: Accessor<boolean>;
+  runCommand(id: string): void;
+  commandTitle(id: string): string;
+  commandShortcut(id: string): string | null;
 }
 
 export const WorkspaceContext = createContext<WorkspaceApi>();

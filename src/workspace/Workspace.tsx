@@ -1,6 +1,6 @@
 import { For, Match, Show, Switch, createEffect } from "solid-js";
 import { Editor } from "../editor/Editor";
-import { languageForPath } from "../editor/languages";
+import { FileIcon } from "../ui/icons";
 import { basename, isMac } from "../core/platform";
 import { useWorkspace } from "./context";
 import type { LayoutNode, Pane, Split } from "./layout";
@@ -86,7 +86,7 @@ function PaneView(props: { pane: Pane }) {
       <Show when={showTabs()}>
         <TabBar pane={props.pane} />
       </Show>
-      <Show when={props.pane.active} fallback={<EmptyPane />}>
+      <Show when={props.pane.active} fallback={ws.layout().root.kind === "pane" ? <Welcome /> : <EmptyPane />}>
         {(path) => (
           <Editor
             path={path()}
@@ -119,7 +119,7 @@ function TabBar(props: { pane: Pane }) {
               onClick={() => ws.activateTab(props.pane.id, path)}
               onAuxClick={(e) => e.button === 1 && ws.closeTab(props.pane.id, path)}
             >
-              <span class="tab__dot" style={{ background: `var(${languageForPath(path).accentVar})` }} />
+              <FileIcon path={path} />
               <span class="tab__title">{basename(path)}</span>
               <button
                 class="tab__close"
@@ -150,6 +150,39 @@ function EmptyPane() {
       <p>
         <kbd>{mod}+W</kbd> close this pane
       </p>
+    </div>
+  );
+}
+
+const WELCOME_ACTIONS = {
+  noFolder: ["folder.open", "file.open"],
+  withFolder: ["quickOpen.show", "search.show", "file.open"],
+} as const;
+
+function Welcome() {
+  const ws = useWorkspace();
+  const actions = () => (ws.hasWorkspace() ? WELCOME_ACTIONS.withFolder : WELCOME_ACTIONS.noFolder);
+  return (
+    <div class="welcome">
+      <svg class="welcome__mark" width="44" height="44" viewBox="18 18 64 64" aria-hidden="true">
+        <path
+          fill-rule="evenodd"
+          fill="currentColor"
+          d="M28 18 H52 A10 10 0 0 1 62 28 V52 A10 10 0 0 1 52 62 H28 A10 10 0 0 1 18 52 V28 A10 10 0 0 1 28 18 Z M48 38 H72 A10 10 0 0 1 82 48 V72 A10 10 0 0 1 72 82 H48 A10 10 0 0 1 38 72 V48 A10 10 0 0 1 48 38 Z"
+        />
+      </svg>
+      <h1 class="welcome__title">h3nd0</h1>
+      <p class="welcome__tagline">The editor is just for code. Agents knock; you review.</p>
+      <div class="welcome__actions">
+        <For each={actions()}>
+          {(id) => (
+            <button class="welcome__action" onClick={() => ws.runCommand(id)}>
+              <span>{ws.commandTitle(id)}</span>
+              <kbd>{ws.commandShortcut(id) ?? ""}</kbd>
+            </button>
+          )}
+        </For>
+      </div>
     </div>
   );
 }

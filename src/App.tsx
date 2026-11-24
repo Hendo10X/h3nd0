@@ -1,10 +1,14 @@
 import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { CursorInfo, RevealTarget } from "./editor/Editor";
+import { getVersion } from "@tauri-apps/api/app";
+import { redo, selectAll, undo } from "@codemirror/commands";
+import { activeEditor, type CursorInfo, type RevealTarget } from "./editor/Editor";
 import { languageForPath } from "./editor/languages";
 import { StatusBar, type StatusMessage } from "./statusbar/StatusBar";
 import { Sidebar, type SidebarView } from "./sidebar/Sidebar";
 import { QuickOpen, type QuickOpenItem } from "./search/QuickOpen";
+import { TitleBar } from "./titlebar/TitleBar";
+import { APP_MENU, shortcutFor } from "./titlebar/menu";
 import { Workspace } from "./workspace/Workspace";
 import { WorkspaceContext, type WorkspaceApi } from "./workspace/context";
 import { Documents } from "./workspace/documents";
@@ -14,7 +18,6 @@ import { DEFAULT_KEYBINDINGS, KeybindingResolver, formatKey, refreshKeyboardLayo
 import { isFsError, pickFile, pickWorkspace, readTextFile, type TextFile, type WorkspaceInfo } from "./core/fs";
 import { listFiles } from "./core/search";
 import { basename, isTauri, joinPath } from "./core/platform";
-import { WELCOME_FILE } from "./welcome";
 
 const DESKTOP_ONLY = "That needs the desktop app: pnpm tauri dev";
 
@@ -23,9 +26,7 @@ export function App() {
   const newPaneId = () => `pane-${++paneCounter}`;
 
   const documents = new Documents();
-  documents.add(WELCOME_FILE);
-
-  const [layout, setLayout] = createSignal(L.createLayout(newPaneId(), [WELCOME_FILE.path]));
+  const [layout, setLayout] = createSignal(L.createLayout(newPaneId()));
   const [cursor, setCursor] = createSignal<CursorInfo>({ line: 1, column: 1, selections: 1 });
   const [message, setMessage] = createSignal<StatusMessage | null>(null);
   const [workspace, setWorkspace] = createSignal<WorkspaceInfo | null>(null);
@@ -170,6 +171,38 @@ export function App() {
     },
   });
 
+  const onEditor = (action: (view: NonNullable<ReturnType<typeof activeEditor>>) => boolean) => () => {
+    const view = activeEditor();
+    if (!view) return;
+    action(view);
+    view.focus();
+  };
+  commands.register({ id: "edit.undo", title: "Undo", run: onEditor(undo) });
+  commands.register({ id: "edit.redo", title: "Redo", run: onEditor(redo) });
+  commands.register({ id: "edit.selectAll", title: "Select All", run: onEditor(selectAll) });
+
+  const onWindow = (action: (win: ReturnType<typeof getCurrentWindow>) => Promise<void>) => async () => {
+    if (!isTauri()) return showError(DESKTOP_ONLY);
+    await action(getCurrentWindow());
+  };
+  commands.register({ id: "window.minimize", title: "Minimize", run: onWindow((w) => w.minimize()) });
+  commands.register({ id: "window.toggleMaximize", title: "Maximize / Restore", run: onWindow((w) => w.toggleMaximize()) });
+  commands.register({ id: "window.close", title: "Exit", run: onWindow((w) => w.close()) });
+  commands.register({
+    id: "help.about",
+    title: "About h3nd0",
+    run: async () => {
+      const version = isTauri() ? await getVersion() : "dev";
+      setMessage({ tone: "info", text: `h3nd0 ${version} · MIT licence` });
+    },
+  });
+
+  const commandTitle = (id: string) => commands.all().find((c) => c.id === id)?.title ?? id;
+  const shortcutLabel = (id: string) => {
+    const key = shortcutFor(id, DEFAULT_KEYBINDINGS);
+    return key === null ? null : formatKey(key);
+  };
+
   const keys = new KeybindingResolver(DEFAULT_KEYBINDINGS);
 
   // Capture phase: app shortcuts run before the editor sees the key.
@@ -211,11 +244,16 @@ export function App() {
     closeTab,
     setRatio: (splitId, ratio) => setLayout((l) => L.setRatio(l, splitId, ratio)),
     reportCursor: setCursor,
+    hasWorkspace: () => workspace() !== null,
+    runCommand: (id) => commands.run(id),
+    commandTitle,
+    commandShortcut: shortcutLabel,
   };
 
   return (
     <WorkspaceContext.Provider value={workspaceApi}>
       <div class="app">
+        <TitleBar menus={APP_MENU} titleFor={commandTitle} shortcutFor={shortcutLabel} onRun={(id) => commands.run(id)} />
         <div class="app__body">
           <Sidebar
             open={sidebarOpen()}

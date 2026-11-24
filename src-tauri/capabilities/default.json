@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the main window's JavaScript may ask the Rust core to do. Least privilege: add a permission only when a feature needs it.",
+  "windows": ["main"],
+  "permissions": [
+    "dialog:allow-open",
+    "core:window:allow-set-title"
+  ]
+}

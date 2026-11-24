@@ -24,6 +24,10 @@
   white-space: nowrap;
 }
 
+.statusbar__item--error {
+  color: var(--destructive);
+}
+
 .statusbar__dot {
   width: 6px;
   height: 6px;

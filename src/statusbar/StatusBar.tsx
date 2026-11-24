@@ -3,9 +3,15 @@ import type { CursorInfo } from "../editor/Editor";
 import type { Language } from "../editor/languages";
 import "./StatusBar.css";
 
+export interface StatusMessage {
+  tone: "info" | "error";
+  text: string;
+}
+
 interface StatusBarProps {
   language: Language;
   cursor: CursorInfo;
+  message: StatusMessage | null;
 }
 
 export function StatusBar(props: StatusBarProps) {
@@ -16,6 +22,13 @@ export function StatusBar(props: StatusBarProps) {
           <span class="statusbar__dot" style={{ background: `var(${props.language.accentVar})` }} />
           {props.language.label}
         </span>
+        <Show when={props.message}>
+          {(message) => (
+            <span class="statusbar__item" classList={{ "statusbar__item--error": message().tone === "error" }}>
+              {message().text}
+            </span>
+          )}
+        </Show>
       </div>
       <div class="statusbar__group">
         <Show when={props.cursor.selections > 1}>

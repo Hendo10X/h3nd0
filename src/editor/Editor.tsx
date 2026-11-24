@@ -13,6 +13,7 @@ import {
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
+import type { TextFile } from "../core/fs";
 import { languageForPath, syntaxFor } from "./languages";
 import { h3nd0Theme } from "./theme";
 
@@ -23,8 +24,7 @@ export interface CursorInfo {
 }
 
 interface EditorProps {
-  path: string;
-  doc: string;
+  file: TextFile;
   onCursorChange?: (cursor: CursorInfo) => void;
 }
 
@@ -62,38 +62,46 @@ export function Editor(props: EditorProps) {
   // A compartment is a slot in the config we can swap later without rebuilding the editor.
   const language = new Compartment();
 
-  // Loading a parser is async, so two quick path changes could finish out of order and the
+  function createState(text: string): EditorState {
+    return EditorState.create({
+      doc: text,
+      extensions: [
+        coreExtensions,
+        language.of([]),
+        EditorView.updateListener.of((update) => {
+          if (update.selectionSet || update.docChanged) props.onCursorChange?.(cursorInfo(update.state));
+        }),
+      ],
+    });
+  }
+
+  // Loading a parser is async, so two quick file switches could finish out of order and the
   // older one would win. Each request takes a ticket; only the newest is allowed to apply.
   let latestRequest = 0;
-  async function applyLanguage() {
+  async function applyLanguage(file: TextFile) {
     const ticket = ++latestRequest;
-    const extension = await syntaxFor(languageForPath(props.path), new Blob([props.doc]).size);
+    const extension = await syntaxFor(languageForPath(file.path), file.sizeBytes);
     if (ticket !== latestRequest || !view) return;
     view.dispatch({ effects: language.reconfigure(extension) });
   }
 
-  onMount(() => {
-    view = new EditorView({
-      parent: host,
-      state: EditorState.create({
-        doc: props.doc,
-        extensions: [
-          coreExtensions,
-          language.of([]),
-          EditorView.updateListener.of((update) => {
-            if (update.selectionSet || update.docChanged) props.onCursorChange?.(cursorInfo(update.state));
-          }),
-        ],
-      }),
-    });
+  // A different file gets a brand-new state: its own document *and* its own undo history.
+  // Dispatching a "replace everything" change instead would let Ctrl+Z undo back into the old file.
+  function show(file: TextFile) {
+    if (!view) return;
+    view.setState(createState(file.text));
     props.onCursorChange?.(cursorInfo(view.state));
+    void applyLanguage(file);
     view.focus();
-    void applyLanguage();
+  }
+
+  onMount(() => {
+    view = new EditorView({ parent: host });
+    show(props.file);
   });
 
-  // When the path changes, swap only the language slot. `defer` skips the first run:
-  // onMount already loads the initial language, so we never depend on effect ordering.
-  createEffect(on(() => props.path, () => void applyLanguage(), { defer: true }));
+  // `defer` skips the first run: onMount already showed the initial file.
+  createEffect(on(() => props.file, show, { defer: true }));
 
   onCleanup(() => view?.destroy());
 

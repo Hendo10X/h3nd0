@@ -4,14 +4,19 @@
 Agents plug in over ACP and their work lands as reviewable diffs. No chat panel,
 no marketplace.
 
-> Status: pre-alpha. The webview UI runs in a browser; the Rust/Tauri shell comes next.
+> Status: pre-alpha.
 
 ## Develop
 
+Requires Node 22+, pnpm, Rust (stable), and on Windows the Visual Studio
+"Desktop development with C++" workload (MSVC + Windows SDK).
+
 ```sh
 pnpm install
-pnpm dev        # http://localhost:1420
+pnpm tauri dev  # desktop app with hot reload
+pnpm dev        # webview only, in a browser at http://localhost:1420
 pnpm build      # type-check + production bundle
+cd src-tauri && cargo test
 ```
 
 ## Learning

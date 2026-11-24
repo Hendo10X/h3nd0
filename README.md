@@ -16,6 +16,7 @@ pnpm install
 pnpm tauri dev  # desktop app with hot reload
 pnpm dev        # webview only, in a browser at http://localhost:1420
 pnpm build      # type-check + production bundle
+pnpm test       # frontend unit tests (Vitest)
 cd src-tauri && cargo test
 ```
 

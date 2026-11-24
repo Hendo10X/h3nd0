@@ -15,6 +15,8 @@ const chrome = EditorView.theme(
       fontFamily: "var(--font-code)",
       fontVariantLigatures: "none",
       lineHeight: "1.6",
+      scrollbarWidth: "thin",
+      scrollbarColor: "#ffffff26 transparent",
     },
     ".cm-content": { caretColor: "var(--primary-accent)", padding: "12px 0" },
     ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--primary-accent)", borderLeftWidth: "2px" },

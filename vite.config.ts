@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
 
@@ -15,5 +16,10 @@ export default defineConfig({
     // WebView2 is evergreen Chromium; WKWebView tracks Safari. Safari 16 is the floor we accept.
     target: ["chrome110", "safari16"],
     sourcemap: true,
+  },
+  test: {
+    // vite-plugin-solid defaults tests to jsdom. Our tests cover pure logic, so plain Node is
+    // faster and needs no fake DOM. A future component test can opt in per file.
+    environment: "node",
   },
 });

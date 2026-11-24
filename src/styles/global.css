@@ -1,0 +1,29 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  -webkit-font-smoothing: antialiased;
+  /* A desktop app, not a document: no rubber-band scroll, no accidental text selection of UI chrome. */
+  overflow: hidden;
+  user-select: none;
+}
+
+.app {
+  display: grid;
+  grid-template-rows: 1fr var(--statusbar-height);
+  height: 100%;
+}

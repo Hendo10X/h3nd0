@@ -1,0 +1,10 @@
+# Normalise line endings to LF in the repo and working tree on every OS,
+# so macOS and Windows contributors never produce whole-file diffs.
+* text=auto eol=lf
+
+# Binary assets: never touch.
+*.png binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary

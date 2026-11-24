@@ -1,0 +1,85 @@
+.terminal-dock {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--sidebar);
+  border-top: 1px solid var(--border);
+}
+
+.terminal-dock[hidden] {
+  display: none;
+}
+
+.terminal-dock__resize {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: row-resize;
+  z-index: 2;
+}
+
+.terminal-dock__resize:hover {
+  box-shadow: inset 0 3px 0 -2px var(--primary-accent);
+}
+
+.terminal-dock__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 6px 0 12px;
+}
+
+.terminal-dock__title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.terminal-dock__close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: default;
+}
+
+.terminal-dock__close:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.terminal-dock__note {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--muted-foreground);
+}
+
+.terminal {
+  flex: 1;
+  min-height: 0;
+  padding: 0 0 4px 12px;
+}
+
+/* xterm.css paints these #000; the leftover strip beside the text grid showed as a black line. */
+.terminal .xterm,
+.terminal .xterm-viewport {
+  background-color: var(--sidebar) !important;
+}
+
+.terminal .xterm {
+  height: 100%;
+  --vscode-scrollbar-shadow: transparent;
+}

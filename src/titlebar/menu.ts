@@ -22,7 +22,15 @@ export const APP_MENU: readonly Menu[] = [
   },
   {
     label: "View",
-    entries: [cmd("sidebar.toggle"), cmd("sidebar.showFiles"), cmd("search.show"), separator, cmd("pane.splitRight"), cmd("pane.splitDown")],
+    entries: [
+      cmd("sidebar.toggle"),
+      cmd("sidebar.showFiles"),
+      cmd("search.show"),
+      cmd("terminal.toggle"),
+      separator,
+      cmd("pane.splitRight"),
+      cmd("pane.splitDown"),
+    ],
   },
   {
     label: "Window",

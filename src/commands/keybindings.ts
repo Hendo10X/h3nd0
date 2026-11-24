@@ -20,6 +20,7 @@ export const DEFAULT_KEYBINDINGS: readonly Keybinding[] = [
   { key: "Ctrl+PageUp", command: "tab.previous" },
   { key: "Mod+Backslash", command: "pane.splitRight" },
   { key: "Mod+K Mod+Backslash", command: "pane.splitDown" },
+  { key: "Mod+Backquote", command: "terminal.toggle" },
 ];
 
 const MODIFIER_CODES = new Set([
@@ -49,6 +50,16 @@ export function setKeyboardLayout(map: ReadonlyMap<string, string> | null): void
 }
 
 // Matches the printed character (UK "\" is IntlBackslash); non-Latin layouts use US positions.
+// When the terminal has focus, only these app shortcuts run; every other key belongs to the shell
+// (Ctrl+B, Ctrl+K, Ctrl+W… all mean something in readline and PSReadLine).
+export const TERMINAL_PASSTHROUGH: ReadonlySet<string> = new Set([
+  "terminal.toggle",
+  "quickOpen.show",
+  "search.show",
+  "tab.next",
+  "tab.previous",
+]);
+
 export function eventToKey(event: KeyboardEvent): string | null {
   if (MODIFIER_CODES.has(event.code)) return null;
 

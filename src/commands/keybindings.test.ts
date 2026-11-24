@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_KEYBINDINGS, KeybindingResolver, eventToKey, setKeyboardLayout } from "./keybindings";
+import { DEFAULT_KEYBINDINGS, KeybindingResolver, TERMINAL_PASSTHROUGH, eventToKey, setKeyboardLayout } from "./keybindings";
 
 afterEach(() => setKeyboardLayout(null));
 
@@ -88,5 +88,12 @@ describe("KeybindingResolver", () => {
     expect(resolver.resolve(key("KeyX", { ctrlKey: true }))).toEqual({ kind: "unbound", chord: "Mod+K Mod+X" });
     // Back to normal: a plain Ctrl+O is file.open again, not the second half of a chord.
     expect(resolver.resolve(key("KeyO", { ctrlKey: true }))).toEqual({ kind: "command", command: "file.open" });
+  });
+});
+
+describe("TERMINAL_PASSTHROUGH", () => {
+  it("only names commands that have a keybinding", () => {
+    const bound = new Set(DEFAULT_KEYBINDINGS.map((b) => b.command));
+    for (const command of TERMINAL_PASSTHROUGH) expect(bound, command).toContain(command);
   });
 });

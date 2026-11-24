@@ -1,6 +1,7 @@
 import { For, Match, Show, Switch, createEffect } from "solid-js";
 import { Editor } from "../editor/Editor";
 import { FileIcon } from "../ui/icons";
+import { PixelWordmark } from "../ui/PixelWordmark";
 import { basename, isMac } from "../core/platform";
 import { useWorkspace } from "./context";
 import type { LayoutNode, Pane, Split } from "./layout";
@@ -164,14 +165,9 @@ function Welcome() {
   const actions = () => (ws.hasWorkspace() ? WELCOME_ACTIONS.withFolder : WELCOME_ACTIONS.noFolder);
   return (
     <div class="welcome">
-      <svg class="welcome__mark" width="44" height="44" viewBox="18 18 64 64" aria-hidden="true">
-        <path
-          fill-rule="evenodd"
-          fill="currentColor"
-          d="M28 18 H52 A10 10 0 0 1 62 28 V52 A10 10 0 0 1 52 62 H28 A10 10 0 0 1 18 52 V28 A10 10 0 0 1 28 18 Z M48 38 H72 A10 10 0 0 1 82 48 V72 A10 10 0 0 1 72 82 H48 A10 10 0 0 1 38 72 V48 A10 10 0 0 1 48 38 Z"
-        />
-      </svg>
-      <h1 class="welcome__title">h3nd0</h1>
+<h1 class="welcome__title">
+        <PixelWordmark text="h3nd0" pixel={7} />
+      </h1>
       <p class="welcome__tagline">The editor is just for code. Agents knock; you review.</p>
       <div class="welcome__actions">
         <For each={actions()}>

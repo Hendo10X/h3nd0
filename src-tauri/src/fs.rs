@@ -44,6 +44,8 @@ pub enum FsError {
     InvalidPattern(String),
     #[error("No folder is open")]
     NoWorkspace,
+    #[error("The terminal has closed")]
+    TerminalClosed,
     #[error("I/O error: {0}")]
     Io(String),
 }
@@ -62,6 +64,7 @@ impl FsError {
             Self::NotUtf8 => "notUtf8",
             Self::InvalidPattern(_) => "invalidPattern",
             Self::NoWorkspace => "noWorkspace",
+            Self::TerminalClosed => "terminalClosed",
             Self::Io(_) => "io",
         }
     }

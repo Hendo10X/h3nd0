@@ -8,13 +8,14 @@ import { StatusBar, type StatusMessage } from "./statusbar/StatusBar";
 import { Sidebar, type SidebarView } from "./sidebar/Sidebar";
 import { QuickOpen, type QuickOpenItem } from "./search/QuickOpen";
 import { TitleBar } from "./titlebar/TitleBar";
+import { TerminalDock } from "./terminal/TerminalDock";
 import { APP_MENU, shortcutFor } from "./titlebar/menu";
 import { Workspace } from "./workspace/Workspace";
 import { WorkspaceContext, type WorkspaceApi } from "./workspace/context";
 import { Documents } from "./workspace/documents";
 import * as L from "./workspace/layout";
 import { CommandRegistry } from "./commands/commands";
-import { DEFAULT_KEYBINDINGS, KeybindingResolver, formatKey, refreshKeyboardLayout } from "./commands/keybindings";
+import { DEFAULT_KEYBINDINGS, KeybindingResolver, TERMINAL_PASSTHROUGH, formatKey, refreshKeyboardLayout } from "./commands/keybindings";
 import { isFsError, pickFile, pickWorkspace, readTextFile, type TextFile, type WorkspaceInfo } from "./core/fs";
 import { listFiles } from "./core/search";
 import { basename, isTauri, joinPath } from "./core/platform";
@@ -39,6 +40,8 @@ export function App() {
   const [quickOpenVisible, setQuickOpenVisible] = createSignal(false);
   const [fileList, setFileList] = createSignal<{ root: string; files: string[] } | null>(null);
   const [indexing, setIndexing] = createSignal(false);
+  const [terminalOpen, setTerminalOpen] = createSignal(false);
+  const [terminalFocusRequest, setTerminalFocusRequest] = createSignal(0);
 
   const activePath = createMemo(() => L.focusedPane(layout()).active);
   const language = createMemo(() => {
@@ -144,6 +147,19 @@ export function App() {
   commands.register({ id: "search.show", title: "Search in Folder", run: () => showSidebarView("search") });
   commands.register({ id: "quickOpen.show", title: "Go to File…", run: showQuickOpen });
   commands.register({
+    id: "terminal.toggle",
+    title: "Toggle Terminal",
+    run: () => {
+      if (terminalOpen()) {
+        setTerminalOpen(false);
+        activeEditor()?.focus();
+      } else {
+        setTerminalOpen(true);
+        setTerminalFocusRequest((n) => n + 1);
+      }
+    },
+  });
+  commands.register({
     id: "tab.close",
     title: "Close Tab",
     run: () => {
@@ -207,8 +223,13 @@ export function App() {
 
   // Capture phase: app shortcuts run before the editor sees the key.
   const onKeyDown = (event: KeyboardEvent) => {
+    const inTerminal = event.target instanceof Element && event.target.closest(".terminal") !== null;
     const result = keys.resolve(event);
     if (result.kind === "none") return;
+    if (inTerminal && (result.kind !== "command" || !TERMINAL_PASSTHROUGH.has(result.command))) {
+      keys.cancel();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
 
@@ -269,7 +290,18 @@ export function App() {
             searchFocusRequest={searchFocusRequest()}
             onReveal={(target) => void revealTarget(target)}
           />
-          <Workspace />
+          <div class="app__main">
+            <Workspace />
+            <TerminalDock
+              open={terminalOpen()}
+              focusRequest={terminalFocusRequest()}
+              onHide={() => {
+                setTerminalOpen(false);
+                activeEditor()?.focus();
+              }}
+              onError={showError}
+            />
+          </div>
         </div>
         <Show when={quickOpenVisible()}>
           <QuickOpen

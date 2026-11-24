@@ -1,6 +1,7 @@
 use crate::access::{Access, canonical};
 use crate::fs::{self, DirEntry, FsError, TextFile};
 use crate::search::{self, FileList, FileMatches, SearchQuery, SearchSummary};
+use crate::terminal::{self, Terminals};
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{DebounceEventResult, Debouncer, new_debouncer};
 use serde::Serialize;
@@ -9,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -20,6 +21,7 @@ pub struct AppState {
     access: Arc<Mutex<Access>>,
     watcher: Mutex<Option<Debouncer<RecommendedWatcher>>>,
     search_generation: Arc<AtomicU64>,
+    terminals: Arc<Terminals>,
 }
 
 #[derive(Serialize)]
@@ -129,6 +131,48 @@ pub async fn search_project(
 #[tauri::command]
 pub fn cancel_search(state: State<'_, AppState>) {
     state.search_generation.fetch_add(1, Ordering::Relaxed);
+}
+
+// Output goes as raw bytes: xterm decodes UTF-8 itself, even when a character is split across reads.
+#[tauri::command]
+pub async fn terminal_spawn(
+    cols: u16,
+    rows: u16,
+    on_data: Channel<InvokeResponseBody>,
+    on_exit: Channel<Option<u32>>,
+    state: State<'_, AppState>,
+) -> Result<u32, FsError> {
+    let cwd = lock(&state.access).root().ok();
+    let terminals = Arc::clone(&state.terminals);
+    blocking(move || {
+        terminals.spawn(
+            terminal::default_shell(cwd),
+            cols,
+            rows,
+            move |bytes| {
+                let _ = on_data.send(InvokeResponseBody::Raw(bytes));
+            },
+            move |code| {
+                let _ = on_exit.send(code);
+            },
+        )
+    })
+    .await?
+}
+
+#[tauri::command]
+pub fn terminal_write(id: u32, data: String, state: State<'_, AppState>) -> Result<(), FsError> {
+    state.terminals.write(id, data.as_bytes())
+}
+
+#[tauri::command]
+pub fn terminal_resize(id: u32, cols: u16, rows: u16, state: State<'_, AppState>) -> Result<(), FsError> {
+    state.terminals.resize(id, cols, rows)
+}
+
+#[tauri::command]
+pub fn terminal_kill(id: u32, state: State<'_, AppState>) {
+    state.terminals.kill(id);
 }
 
 fn watch(app: AppHandle, root: &Path) -> Result<Debouncer<RecommendedWatcher>, FsError> {

@@ -178,20 +178,14 @@
   overflow: auto;
 }
 
-.welcome__mark {
+.welcome__title {
+  display: flex;
+  margin: 0;
   color: var(--foreground);
 }
 
-.welcome__title {
-  margin: 18px 0 0;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 32px;
-}
-
 .welcome__tagline {
-  margin: 6px 0 28px;
+  margin: 20px 0 28px;
   color: var(--muted-foreground);
   font-size: 13px;
 }

@@ -13,6 +13,10 @@ impl Access {
         self.root = Some(root);
     }
 
+    pub fn root(&self) -> Result<PathBuf, FsError> {
+        self.root.clone().ok_or(FsError::NoWorkspace)
+    }
+
     pub fn allow_picked(&mut self, path: PathBuf) {
         self.picked.insert(path);
     }

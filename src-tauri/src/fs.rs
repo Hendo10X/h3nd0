@@ -40,6 +40,10 @@ pub enum FsError {
     Binary,
     #[error("File isn't valid UTF-8")]
     NotUtf8,
+    #[error("{0}")]
+    InvalidPattern(String),
+    #[error("No folder is open")]
+    NoWorkspace,
     #[error("I/O error: {0}")]
     Io(String),
 }
@@ -56,6 +60,8 @@ impl FsError {
             Self::TooLarge { .. } => "tooLarge",
             Self::Binary => "binary",
             Self::NotUtf8 => "notUtf8",
+            Self::InvalidPattern(_) => "invalidPattern",
+            Self::NoWorkspace => "noWorkspace",
             Self::Io(_) => "io",
         }
     }

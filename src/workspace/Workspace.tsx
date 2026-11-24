@@ -92,6 +92,7 @@ function PaneView(props: { pane: Pane }) {
             path={path()}
             documents={ws.documents}
             focused={focused()}
+            reveal={ws.reveal()}
             onCursorChange={(cursor) => focused() && ws.reportCursor(cursor)}
           />
         )}

@@ -17,6 +17,14 @@ import type { Documents } from "../workspace/documents";
 import { languageForPath, syntaxFor } from "./languages";
 import { h3nd0Theme } from "./theme";
 
+// line is 1-based; columns are UTF-16 offsets within the line.
+export interface RevealTarget {
+  path: string;
+  line: number;
+  column: number;
+  endColumn: number;
+}
+
 export interface CursorInfo {
   line: number;
   column: number;
@@ -27,6 +35,7 @@ interface EditorProps {
   path: string;
   documents: Documents;
   focused: boolean;
+  reveal: RevealTarget | null;
   onCursorChange?: (cursor: CursorInfo) => void;
 }
 
@@ -105,6 +114,16 @@ export function Editor(props: EditorProps) {
     if (props.focused) view.focus();
   }
 
+  function reveal(target: RevealTarget | null) {
+    if (!view || !target || target.path !== shownPath) return;
+    const doc = view.state.doc;
+    const line = doc.line(Math.min(Math.max(target.line, 1), doc.lines));
+    const from = Math.min(line.from + target.column, line.to);
+    const to = Math.min(line.from + target.endColumn, line.to);
+    view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: "center" }) });
+    view.focus();
+  }
+
   onMount(() => {
     view = new EditorView({
       parent: host,
@@ -118,6 +137,7 @@ export function Editor(props: EditorProps) {
   });
 
   createEffect(on(() => props.path, show, { defer: true }));
+  createEffect(on(() => props.reveal, reveal, { defer: true }));
 
   createEffect(
     on(

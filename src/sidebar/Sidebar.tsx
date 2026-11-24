@@ -1,11 +1,15 @@
 import { Show, createSignal } from "solid-js";
 import type { WorkspaceInfo } from "../core/fs";
 import { formatKey } from "../commands/keybindings";
+import type { RevealTarget } from "../editor/Editor";
+import { SearchPanel } from "../search/SearchPanel";
 import { FileTree } from "./FileTree";
 import "./sidebar.css";
 
 export const SIDEBAR_MIN_WIDTH = 160;
 export const SIDEBAR_MAX_WIDTH = 600;
+
+export type SidebarView = "files" | "search";
 
 interface SidebarProps {
   open: boolean;
@@ -16,6 +20,10 @@ interface SidebarProps {
   onOpenFolder: () => void;
   onOpenFile: (path: string) => void;
   onError: (message: string) => void;
+  view: SidebarView;
+  onViewChange: (view: SidebarView) => void;
+  searchFocusRequest: number;
+  onReveal: (target: RevealTarget) => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -59,20 +67,43 @@ export function Sidebar(props: SidebarProps) {
           }
         >
           {(workspace) => (
-            <>
-              <header class="sidebar__header" title={workspace().root}>
-                {workspace().name}
-              </header>
-              <Show when={workspace().root} keyed>
-                {(root) => (
-                  <FileTree root={root} activePath={props.activePath} onOpen={props.onOpenFile} onError={props.onError} />
-                )}
-              </Show>
-            </>
+            <Show when={workspace().root} keyed>
+              {(root) => (
+                <>
+                  <div class="sidebar__tabs" role="tablist">
+                    <ViewTab view="files" label="Explorer" current={props.view} onSelect={props.onViewChange} />
+                    <ViewTab view="search" label="Search" current={props.view} onSelect={props.onViewChange} />
+                  </div>
+                  <div class="sidebar__view" hidden={props.view !== "files"}>
+                    <header class="sidebar__header" title={root}>
+                      {workspace().name}
+                    </header>
+                    <FileTree root={root} activePath={props.activePath} onOpen={props.onOpenFile} onError={props.onError} />
+                  </div>
+                  <div class="sidebar__view" hidden={props.view !== "search"}>
+                    <SearchPanel focusRequest={props.searchFocusRequest} onReveal={props.onReveal} />
+                  </div>
+                </>
+              )}
+            </Show>
           )}
         </Show>
       </div>
       <div class="sidebar__resize" role="separator" aria-orientation="vertical" onPointerDown={onPointerDown} />
     </aside>
+  );
+}
+
+function ViewTab(props: { view: SidebarView; label: string; current: SidebarView; onSelect: (view: SidebarView) => void }) {
+  return (
+    <button
+      class="sidebar__tab"
+      classList={{ "sidebar__tab--active": props.current === props.view }}
+      role="tab"
+      aria-selected={props.current === props.view}
+      onClick={() => props.onSelect(props.view)}
+    >
+      {props.label}
+    </button>
   );
 }

@@ -1,12 +1,15 @@
 use crate::access::{Access, canonical};
 use crate::fs::{self, DirEntry, FsError, TextFile};
+use crate::search::{self, FileList, FileMatches, SearchQuery, SearchSummary};
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{DebounceEventResult, Debouncer, new_debouncer};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -16,6 +19,7 @@ pub const FS_CHANGED_EVENT: &str = "fs-changed";
 pub struct AppState {
     access: Arc<Mutex<Access>>,
     watcher: Mutex<Option<Debouncer<RecommendedWatcher>>>,
+    search_generation: Arc<AtomicU64>,
 }
 
 #[derive(Serialize)]
@@ -83,6 +87,48 @@ pub async fn list_dir(path: PathBuf, state: State<'_, AppState>) -> Result<Vec<D
         fs::list_dir(&path)
     })
     .await?
+}
+
+#[tauri::command]
+pub async fn list_files(state: State<'_, AppState>) -> Result<FileList, FsError> {
+    let root = lock(&state.access).root()?;
+    blocking(move || search::list_files(&root, search::MAX_LISTED_FILES)).await
+}
+
+// Keep in sync with SearchEvent in src/core/search.ts.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SearchEvent {
+    File(FileMatches),
+    Done(SearchSummary),
+}
+
+// Starting a search cancels the previous one: each run owns a generation number.
+#[tauri::command]
+pub async fn search_project(
+    query: SearchQuery,
+    on_event: Channel<SearchEvent>,
+    state: State<'_, AppState>,
+) -> Result<(), FsError> {
+    let generation = state.search_generation.fetch_add(1, Ordering::Relaxed) + 1;
+    let root = lock(&state.access).root()?;
+    let matcher = search::build_matcher(&query)?;
+    let current = Arc::clone(&state.search_generation);
+
+    blocking(move || {
+        let cancelled = || current.load(Ordering::Relaxed) != generation;
+        let emit = |file| {
+            let _ = on_event.send(SearchEvent::File(file));
+        };
+        let summary = search::search(&root, &matcher, search::MAX_MATCHES, &cancelled, &emit);
+        let _ = on_event.send(SearchEvent::Done(summary));
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn cancel_search(state: State<'_, AppState>) {
+    state.search_generation.fetch_add(1, Ordering::Relaxed);
 }
 
 fn watch(app: AppHandle, root: &Path) -> Result<Debouncer<RecommendedWatcher>, FsError> {

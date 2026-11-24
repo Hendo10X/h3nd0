@@ -148,3 +148,45 @@
   border-radius: 50%;
   opacity: 0.8;
 }
+
+.sidebar__tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 8px 8px 4px;
+}
+
+.sidebar__tab {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: default;
+}
+
+.sidebar__tab:hover {
+  color: var(--foreground);
+}
+
+.sidebar__tab--active {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.sidebar__view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sidebar__view[hidden] {
+  display: none;
+}

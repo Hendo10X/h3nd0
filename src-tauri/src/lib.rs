@@ -1,5 +1,6 @@
 mod access;
 mod fs;
+mod search;
 mod workspace;
 
 #[cfg(test)]
@@ -14,6 +15,9 @@ pub fn run() {
             workspace::pick_file,
             workspace::read_text_file,
             workspace::list_dir,
+            workspace::list_files,
+            workspace::search_project,
+            workspace::cancel_search,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start h3nd0");

@@ -7,9 +7,12 @@ export interface Keybinding {
 
 // App shortcuts run before the editor's keymap, so none may collide with an editing key.
 export const DEFAULT_KEYBINDINGS: readonly Keybinding[] = [
+  { key: "Mod+P", command: "quickOpen.show" },
   { key: "Mod+O", command: "file.open" },
   { key: "Mod+K Mod+O", command: "folder.open" },
   { key: "Mod+B", command: "sidebar.toggle" },
+  { key: "Mod+Shift+E", command: "sidebar.showFiles" },
+  { key: "Mod+Shift+F", command: "search.show" },
   { key: "Mod+W", command: "tab.close" },
   { key: "Ctrl+Tab", command: "tab.next" },
   { key: "Ctrl+PageDown", command: "tab.next" },

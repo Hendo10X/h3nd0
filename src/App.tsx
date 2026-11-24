@@ -1,9 +1,10 @@
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { CursorInfo } from "./editor/Editor";
+import type { CursorInfo, RevealTarget } from "./editor/Editor";
 import { languageForPath } from "./editor/languages";
 import { StatusBar, type StatusMessage } from "./statusbar/StatusBar";
-import { Sidebar } from "./sidebar/Sidebar";
+import { Sidebar, type SidebarView } from "./sidebar/Sidebar";
+import { QuickOpen, type QuickOpenItem } from "./search/QuickOpen";
 import { Workspace } from "./workspace/Workspace";
 import { WorkspaceContext, type WorkspaceApi } from "./workspace/context";
 import { Documents } from "./workspace/documents";
@@ -11,7 +12,8 @@ import * as L from "./workspace/layout";
 import { CommandRegistry } from "./commands/commands";
 import { DEFAULT_KEYBINDINGS, KeybindingResolver, formatKey, refreshKeyboardLayout } from "./commands/keybindings";
 import { isFsError, pickFile, pickWorkspace, readTextFile, type TextFile, type WorkspaceInfo } from "./core/fs";
-import { basename, isTauri } from "./core/platform";
+import { listFiles } from "./core/search";
+import { basename, isTauri, joinPath } from "./core/platform";
 import { WELCOME_FILE } from "./welcome";
 
 const DESKTOP_ONLY = "That needs the desktop app: pnpm tauri dev";
@@ -30,6 +32,12 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = createSignal(false);
   // TODO: persist sidebar width once settings.json exists.
   const [sidebarWidth, setSidebarWidth] = createSignal(260);
+  const [sidebarView, setSidebarView] = createSignal<SidebarView>("files");
+  const [searchFocusRequest, setSearchFocusRequest] = createSignal(0);
+  const [reveal, setReveal] = createSignal<RevealTarget | null>(null);
+  const [quickOpenVisible, setQuickOpenVisible] = createSignal(false);
+  const [fileList, setFileList] = createSignal<{ root: string; files: string[] } | null>(null);
+  const [indexing, setIndexing] = createSignal(false);
 
   const activePath = createMemo(() => L.focusedPane(layout()).active);
   const language = createMemo(() => {
@@ -62,16 +70,56 @@ export function App() {
     }
   }
 
-  async function openPath(path: string) {
+  async function openPath(path: string): Promise<string | null> {
     if (documents.get(path)) {
       setLayout((l) => L.openPath(l, path));
-      return;
+      return path;
     }
     try {
-      show(await readTextFile(path));
+      const file = await readTextFile(path);
+      show(file);
+      return file.path;
     } catch (err) {
       showError(isFsError(err) ? `${basename(path)}: ${err.message}` : String(err));
+      return null;
     }
+  }
+
+  async function revealTarget(target: RevealTarget) {
+    const opened = await openPath(target.path);
+    if (opened !== null) setReveal({ ...target, path: opened });
+  }
+
+  // Shows the last listing at once, then refreshes it in the background.
+  async function showQuickOpen() {
+    setQuickOpenVisible(true);
+    const ws = workspace();
+    if (!ws || !isTauri()) return;
+    setIndexing(true);
+    try {
+      const list = await listFiles();
+      if (workspace()?.root !== ws.root) return;
+      setFileList({ root: ws.root, files: list.files });
+      if (list.truncated) setMessage({ tone: "info", text: `Only the first ${list.files.length.toLocaleString()} files are listed` });
+    } catch (err) {
+      showError(isFsError(err) ? err.message : String(err));
+    } finally {
+      setIndexing(false);
+    }
+  }
+
+  const quickOpenItems = createMemo((): QuickOpenItem[] => {
+    const ws = workspace();
+    const list = fileList();
+    if (ws && list?.root === ws.root) return list.files.map((rel) => ({ label: rel, path: joinPath(ws.root, rel) }));
+    const open = new Set(L.panes(layout().root).flatMap((pane) => pane.tabs));
+    return [...open].map((path) => ({ label: path, path }));
+  });
+
+  function showSidebarView(view: SidebarView) {
+    setSidebarView(view);
+    setSidebarOpen(true);
+    if (view === "search") setSearchFocusRequest((n) => n + 1);
   }
 
   async function openFolder() {
@@ -90,7 +138,10 @@ export function App() {
   const commands = new CommandRegistry();
   commands.register({ id: "file.open", title: "Open File…", run: openFileDialog });
   commands.register({ id: "folder.open", title: "Open Folder…", run: openFolder });
-  commands.register({ id: "sidebar.toggle", title: "Toggle File Tree", run: () => void setSidebarOpen((open) => !open) });
+  commands.register({ id: "sidebar.toggle", title: "Toggle Sidebar", run: () => void setSidebarOpen((open) => !open) });
+  commands.register({ id: "sidebar.showFiles", title: "Show Explorer", run: () => showSidebarView("files") });
+  commands.register({ id: "search.show", title: "Search in Folder", run: () => showSidebarView("search") });
+  commands.register({ id: "quickOpen.show", title: "Go to File…", run: showQuickOpen });
   commands.register({
     id: "tab.close",
     title: "Close Tab",
@@ -154,6 +205,7 @@ export function App() {
   const workspaceApi: WorkspaceApi = {
     layout,
     documents,
+    reveal,
     focusPane: (paneId) => setLayout((l) => L.focusPane(l, paneId)),
     activateTab: (paneId, path) => setLayout((l) => L.activateTab(l, paneId, path)),
     closeTab,
@@ -174,9 +226,21 @@ export function App() {
             onOpenFolder={() => commands.run("folder.open")}
             onOpenFile={(path) => void openPath(path)}
             onError={showError}
+            view={sidebarView()}
+            onViewChange={setSidebarView}
+            searchFocusRequest={searchFocusRequest()}
+            onReveal={(target) => void revealTarget(target)}
           />
           <Workspace />
         </div>
+        <Show when={quickOpenVisible()}>
+          <QuickOpen
+            items={quickOpenItems()}
+            loading={indexing()}
+            onPick={(item) => void openPath(item.path)}
+            onClose={() => setQuickOpenVisible(false)}
+          />
+        </Show>
         <StatusBar language={language()} cursor={activePath() === null ? null : cursor()} message={message()} />
       </div>
     </WorkspaceContext.Provider>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_KEYBINDINGS, commandForEvent, eventToKey, setKeyboardLayout } from "./keybindings";
+import { DEFAULT_KEYBINDINGS, KeybindingResolver, eventToKey, setKeyboardLayout } from "./keybindings";
 
 afterEach(() => setKeyboardLayout(null));
 
@@ -52,20 +52,41 @@ describe("eventToKey with a keyboard layout map", () => {
   });
 });
 
-describe("commandForEvent", () => {
+describe("KeybindingResolver", () => {
+  const commandFor = (event: KeyboardEvent) => {
+    const result = new KeybindingResolver(DEFAULT_KEYBINDINGS).resolve(event);
+    return result.kind === "command" ? result.command : undefined;
+  };
+
   it("splits right on a UK keyboard", () => {
     setKeyboardLayout(new Map([["IntlBackslash", "\\"], ["Backslash", "#"]]));
-    expect(commandForEvent(DEFAULT_KEYBINDINGS, key("IntlBackslash", { ctrlKey: true }))).toBe("pane.splitRight");
-    expect(commandForEvent(DEFAULT_KEYBINDINGS, key("Backslash", { ctrlKey: true }))).toBeUndefined();
+    expect(commandFor(key("IntlBackslash", { ctrlKey: true }))).toBe("pane.splitRight");
+    expect(commandFor(key("Backslash", { ctrlKey: true }))).toBeUndefined();
   });
 
   it("matches Ctrl bindings as Mod off macOS", () => {
-    expect(commandForEvent(DEFAULT_KEYBINDINGS, key("Tab", { ctrlKey: true }))).toBe("tab.next");
-    expect(commandForEvent(DEFAULT_KEYBINDINGS, key("Tab", { ctrlKey: true, shiftKey: true }))).toBe("tab.previous");
+    expect(commandFor(key("Tab", { ctrlKey: true }))).toBe("tab.next");
+    expect(commandFor(key("Tab", { ctrlKey: true, shiftKey: true }))).toBe("tab.previous");
   });
 
   it("requires the exact modifier set", () => {
-    expect(commandForEvent(DEFAULT_KEYBINDINGS, key("KeyO", { ctrlKey: true, shiftKey: true }))).toBeUndefined();
-    expect(commandForEvent(DEFAULT_KEYBINDINGS, key("KeyO"))).toBeUndefined();
+    expect(commandFor(key("KeyO", { ctrlKey: true, shiftKey: true }))).toBeUndefined();
+    expect(commandFor(key("KeyO"))).toBeUndefined();
+  });
+
+  it("resolves a two-stroke chord", () => {
+    const resolver = new KeybindingResolver(DEFAULT_KEYBINDINGS);
+    expect(resolver.resolve(key("KeyK", { ctrlKey: true }))).toEqual({ kind: "pending", prefix: "Mod+K" });
+    // Releasing and re-pressing Ctrl between strokes is a lone modifier: the chord stays pending.
+    expect(resolver.resolve(key("ControlLeft", { ctrlKey: true }))).toEqual({ kind: "none" });
+    expect(resolver.resolve(key("KeyO", { ctrlKey: true }))).toEqual({ kind: "command", command: "folder.open" });
+  });
+
+  it("a wrong second stroke is reported and resets the chord", () => {
+    const resolver = new KeybindingResolver(DEFAULT_KEYBINDINGS);
+    resolver.resolve(key("KeyK", { ctrlKey: true }));
+    expect(resolver.resolve(key("KeyX", { ctrlKey: true }))).toEqual({ kind: "unbound", chord: "Mod+K Mod+X" });
+    // Back to normal: a plain Ctrl+O is file.open again, not the second half of a chord.
+    expect(resolver.resolve(key("KeyO", { ctrlKey: true }))).toEqual({ kind: "command", command: "file.open" });
   });
 });

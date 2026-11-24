@@ -27,3 +27,9 @@ body {
   grid-template-rows: 1fr var(--statusbar-height);
   height: 100%;
 }
+
+/* Sidebar + editor area, side by side. */
+.app__body {
+  display: flex;
+  min-height: 0;
+}

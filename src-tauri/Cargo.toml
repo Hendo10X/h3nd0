@@ -25,6 +25,13 @@ tauri = { version = "~2.12", features = [] }
 tauri-plugin-dialog = "~2.8"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+# ripgrep's directory walker: honours .gitignore / .ignore / global git excludes.
+ignore = "0.4.35"
+# canonicalize() without Windows' \\?\ "verbatim" prefix, so paths stay readable and comparable.
+dunce = "1.0.5"
+# File watching (re-exports `notify`); batches bursts of events, e.g. a git checkout.
+# 0.8 needs Rust 1.91; cargo's MSRV-aware resolver kept us on 0.7.
+notify-debouncer-mini = "0.7.0"
 
 [dev-dependencies]
 serde_json = "1"

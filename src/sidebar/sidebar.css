@@ -1,0 +1,153 @@
+.sidebar {
+  position: relative;
+  flex: none;
+  width: 0;
+  overflow: hidden;
+  background: var(--sidebar);
+  transition: width 140ms ease;
+}
+
+.sidebar--open {
+  width: var(--sidebar-width);
+  border-right: 1px solid var(--border);
+}
+
+.sidebar--dragging {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}
+
+/* Fixed width, so content doesn't reflow (and text doesn't re-wrap) while the panel animates. */
+.sidebar__inner {
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-width);
+  height: 100%;
+}
+
+.sidebar__header {
+  flex: none;
+  padding: 10px 12px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar__resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 2;
+}
+
+.sidebar__resize:hover {
+  box-shadow: inset -3px 0 0 -2px var(--primary-accent);
+}
+
+.sidebar__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.sidebar__empty p {
+  margin: 0;
+}
+
+.sidebar__hint {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.button {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-control);
+  background: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  cursor: default;
+}
+
+.button:hover {
+  background: #2e2e2e;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--primary-accent);
+  outline-offset: 1px;
+}
+
+/* ── file tree ──────────────────────────────────────────────────────── */
+.filetree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff26 transparent;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding-right: 8px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.tree-row:hover {
+  background: #ffffff08;
+  color: var(--foreground);
+}
+
+.tree-row--active {
+  background: #ffffff0f;
+  color: var(--foreground);
+}
+
+.tree-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Chevron and dot share a 12px slot so names line up at every depth. */
+.tree-row__chevron {
+  flex: none;
+  opacity: 0.6;
+  transition: transform 100ms ease;
+}
+
+.tree-row__chevron--open {
+  transform: rotate(90deg);
+}
+
+.tree-row__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px;
+  border-radius: 50%;
+  opacity: 0.8;
+}

@@ -1,25 +1,30 @@
 import { isMac } from "../core/platform";
 
 export interface Keybinding {
-  /** e.g. "Mod+O", "Ctrl+Shift+Tab". Mod = Cmd on macOS, Ctrl elsewhere. */
+  /**
+   * One stroke ("Mod+O", "Ctrl+Shift+Tab") or a chord of two strokes separated by a space
+   * ("Mod+K Mod+O"). Mod = Cmd on macOS, Ctrl elsewhere.
+   */
   key: string;
   command: string;
 }
 
 /**
- * Defaults follow VS Code where it has a single-stroke binding. Split down uses Mod+Shift+\
- * because VS Code's own (Ctrl+K Ctrl+\) is a two-stroke chord; chords arrive with
- * keybinding import.
+ * Defaults follow VS Code. App shortcuts run before the editor's own keymap (capture phase),
+ * so a binding here must never collide with an editing key: Mod+Shift+\ is "jump to matching
+ * bracket" in both VS Code and CodeMirror, which is why split down is only the chord.
  */
 export const DEFAULT_KEYBINDINGS: readonly Keybinding[] = [
   { key: "Mod+O", command: "file.open" },
+  { key: "Mod+K Mod+O", command: "folder.open" },
+  { key: "Mod+B", command: "sidebar.toggle" },
   { key: "Mod+W", command: "tab.close" },
   { key: "Ctrl+Tab", command: "tab.next" },
   { key: "Ctrl+PageDown", command: "tab.next" },
   { key: "Ctrl+Shift+Tab", command: "tab.previous" },
   { key: "Ctrl+PageUp", command: "tab.previous" },
   { key: "Mod+Backslash", command: "pane.splitRight" },
-  { key: "Mod+Shift+Backslash", command: "pane.splitDown" },
+  { key: "Mod+K Mod+Backslash", command: "pane.splitDown" },
 ];
 
 const MODIFIER_CODES = new Set([
@@ -109,11 +114,48 @@ function nameFromKey(key: string): string | null {
 
 /** Bindings say "Ctrl" when they mean the Control key on every OS; off macOS that *is* Mod. */
 function canonical(key: string): string {
-  return isMac ? key : key.replace(/\bCtrl\b/, "Mod");
+  return isMac ? key : key.replace(/\bCtrl\b/g, "Mod");
 }
 
-export function commandForEvent(bindings: readonly Keybinding[], event: KeyboardEvent): string | undefined {
-  const key = eventToKey(event);
-  if (key === null) return undefined;
-  return bindings.find((b) => canonical(b.key) === key)?.command;
+/** "Mod+K" → "Ctrl+K" or "⌘K", for showing to people. */
+export function formatKey(key: string): string {
+  return isMac ? key.replace(/Mod\+/g, "⌘").replace(/Shift\+/g, "⇧").replace(/Alt\+/g, "⌥") : key.replace(/Mod/g, "Ctrl");
+}
+
+export type KeyResult =
+  | { kind: "none" } // not a shortcut: let the key through
+  | { kind: "command"; command: string }
+  | { kind: "pending"; prefix: string } // first stroke of a chord: wait for the second
+  | { kind: "unbound"; chord: string }; // a chord's second stroke matched nothing
+
+/**
+ * Turns key events into commands. Stateful because of chords: after the first stroke of
+ * "Mod+K Mod+O" it remembers "Mod+K" and reads the next stroke as the second half.
+ */
+export class KeybindingResolver {
+  private pending: string | null = null;
+
+  constructor(private readonly bindings: readonly Keybinding[]) {}
+
+  resolve(event: KeyboardEvent): KeyResult {
+    const stroke = eventToKey(event);
+    if (stroke === null) return { kind: "none" }; // a lone modifier; keep any pending chord
+
+    const hadPending = this.pending !== null;
+    const candidate = hadPending ? `${this.pending} ${stroke}` : stroke;
+    this.pending = null;
+
+    const exact = this.bindings.find((b) => canonical(b.key) === candidate);
+    if (exact) return { kind: "command", command: exact.command };
+
+    if (this.bindings.some((b) => canonical(b.key).startsWith(`${candidate} `))) {
+      this.pending = candidate;
+      return { kind: "pending", prefix: candidate };
+    }
+    return hadPending ? { kind: "unbound", chord: candidate } : { kind: "none" };
+  }
+
+  cancel(): void {
+    this.pending = null;
+  }
 }

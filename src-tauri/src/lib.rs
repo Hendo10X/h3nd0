@@ -5,7 +5,6 @@ mod workspace;
 #[cfg(test)]
 mod test_util;
 
-/// Builds and runs the app. Every IPC command the webview can call is registered here.
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

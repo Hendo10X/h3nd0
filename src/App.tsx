@@ -28,6 +28,7 @@ export function App() {
   const [message, setMessage] = createSignal<StatusMessage | null>(null);
   const [workspace, setWorkspace] = createSignal<WorkspaceInfo | null>(null);
   const [sidebarOpen, setSidebarOpen] = createSignal(false);
+  // TODO: persist sidebar width once settings.json exists.
   const [sidebarWidth, setSidebarWidth] = createSignal(260);
 
   const activePath = createMemo(() => L.focusedPane(layout()).active);
@@ -40,15 +41,12 @@ export function App() {
     setMessage({ tone: "error", text });
   };
 
-  // ── files ─────────────────────────────────────────────────────────────
-
   function show(file: TextFile) {
     documents.add(file);
     setLayout((l) => L.openPath(l, file.path));
     setMessage(null);
   }
 
-  // One file is open in at most one tab, so closing its tab closes the document.
   function closeTab(paneId: string, path: string) {
     setLayout((l) => L.closeTab(l, paneId, path));
     documents.remove(path);
@@ -64,7 +62,6 @@ export function App() {
     }
   }
 
-  /** From the file tree. Already-open files are focused, not re-read (that would drop edits). */
   async function openPath(path: string) {
     if (documents.get(path)) {
       setLayout((l) => L.openPath(l, path));
@@ -90,8 +87,6 @@ export function App() {
     }
   }
 
-  // ── commands ──────────────────────────────────────────────────────────
-
   const commands = new CommandRegistry();
   commands.register({ id: "file.open", title: "Open File…", run: openFileDialog });
   commands.register({ id: "folder.open", title: "Open Folder…", run: openFolder });
@@ -107,7 +102,6 @@ export function App() {
   });
   commands.register({ id: "tab.next", title: "Next Tab", run: () => void setLayout((l) => L.cycleTab(l, 1)) });
   commands.register({ id: "tab.previous", title: "Previous Tab", run: () => void setLayout((l) => L.cycleTab(l, -1)) });
-  // Ids are generated *before* the updater: updater functions should be pure.
   commands.register({
     id: "pane.splitRight",
     title: "Split Right",
@@ -125,12 +119,9 @@ export function App() {
     },
   });
 
-  // ── keyboard ──────────────────────────────────────────────────────────
-
   const keys = new KeybindingResolver(DEFAULT_KEYBINDINGS);
 
-  // Capture phase: runs before the editor sees the key, so app shortcuts win and a chord's
-  // second stroke is never typed into the document.
+  // Capture phase: app shortcuts run before the editor sees the key.
   const onKeyDown = (event: KeyboardEvent) => {
     const result = keys.resolve(event);
     if (result.kind === "none") return;
@@ -149,7 +140,6 @@ export function App() {
   window.addEventListener("keydown", onKeyDown, { capture: true });
   onCleanup(() => window.removeEventListener("keydown", onKeyDown, { capture: true }));
 
-  // The keyboard layout can change while we're in the background (Win+Space, Ctrl+Shift).
   const onWindowFocus = () => void refreshKeyboardLayout();
   void refreshKeyboardLayout();
   window.addEventListener("focus", onWindowFocus);

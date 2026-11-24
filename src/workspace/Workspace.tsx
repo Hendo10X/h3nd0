@@ -15,7 +15,6 @@ export function Workspace() {
   );
 }
 
-/** Recursive: a split renders two more LayoutViews. */
 function LayoutView(props: { node: LayoutNode }) {
   return (
     <Switch>
@@ -29,7 +28,6 @@ function SplitView(props: { split: Split }) {
   const ws = useWorkspace();
   let container!: HTMLDivElement;
 
-  // Pointer capture keeps the drag alive even when the pointer leaves the thin divider.
   const onPointerDown = (event: PointerEvent) => {
     event.preventDefault();
     const divider = event.currentTarget as HTMLElement;
@@ -70,13 +68,9 @@ function PaneView(props: { pane: Pane }) {
   const ws = useWorkspace();
   let section!: HTMLElement;
   const focused = () => ws.layout().focused === props.pane.id;
-  // PRD: the tab bar hides when only one file is open. With splits, every non-empty pane shows
-  // its bar so you can tell which file is where.
   const showTabs = () =>
     props.pane.tabs.length > 1 || (props.pane.tabs.length === 1 && ws.layout().root.kind === "split");
 
-  // An empty pane has no editor to take focus, so the pane itself does. Otherwise keyboard
-  // focus would stay on <body>, out of sync with which pane the app thinks is focused.
   createEffect(() => {
     if (focused() && props.pane.active === null) section.focus();
   });
@@ -120,7 +114,6 @@ function TabBar(props: { pane: Pane }) {
               role="tab"
               aria-selected={active()}
               title={path}
-              // mousedown would move focus off the editor; the click handler re-focuses the right one.
               onMouseDown={(e) => e.button === 0 && e.preventDefault()}
               onClick={() => ws.activateTab(props.pane.id, path)}
               onAuxClick={(e) => e.button === 1 && ws.closeTab(props.pane.id, path)}
@@ -160,7 +153,6 @@ function EmptyPane() {
   );
 }
 
-/** Tabler "x" (MIT). Inlined: one icon doesn't justify an icon-library dependency yet. */
 function CloseIcon() {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"

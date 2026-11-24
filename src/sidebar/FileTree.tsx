@@ -11,24 +11,21 @@ interface FileTreeProps {
 }
 
 interface TreeState {
-  /** Folder path → its entries. A folder is only listed once it's first expanded (lazy). */
   children: Record<string, DirEntry[] | undefined>;
   expanded: Record<string, boolean>;
 }
 
+// TODO: keyboard navigation (arrows, Enter).
 export function FileTree(props: FileTreeProps) {
   const [tree, setTree] = createStore<TreeState>({ children: {}, expanded: {} });
 
   async function load(dir: string) {
     try {
       const entries = await listDir(dir);
-      // reconcile() diffs the new list against the old one by `path`, keeping unchanged
-      // entries as the same objects. Solid's <For> then keeps their rows (and any expanded
-      // subfolders) instead of rebuilding the whole level on every file-system event.
       setTree("children", dir, reconcile(entries, { key: "path" }));
     } catch (err) {
       if (isFsError(err) && err.kind === "notFound") {
-        setTree("children", dir, undefined); // folder was deleted: forget it
+        setTree("children", dir, undefined);
       } else {
         props.onError(isFsError(err) ? err.message : String(err));
       }
@@ -43,7 +40,6 @@ export function FileTree(props: FileTreeProps) {
 
   onMount(() => {
     void load(props.root);
-    // Re-list only folders we've already loaded; the rest will be read fresh when expanded.
     const unlisten = onFsChanged((dirs) => {
       for (const dir of dirs) if (tree.children[dir]) void load(dir);
     });
@@ -89,7 +85,6 @@ export function FileTree(props: FileTreeProps) {
   );
 }
 
-/** Tabler "chevron-right" (MIT), rotated when open. */
 function ChevronIcon(props: { open: boolean }) {
   return (
     <svg

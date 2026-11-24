@@ -5,10 +5,6 @@
   min-height: 0;
 }
 
-/* ── splits ─────────────────────────────────────────────────────────────
- * Every flex child needs min-width/min-height: 0, or long lines inside the editor
- * refuse to shrink and push the whole layout wider than the window.
- */
 .split {
   display: flex;
   flex: 1;
@@ -31,8 +27,6 @@
   overflow: hidden;
 }
 
-/* A 1px hairline (PRD: panes are separated by hairlines, never shadows) with a wider,
-   invisible hit area so it's easy to grab. */
 .split__divider {
   position: relative;
   flex: 0 0 1px;
@@ -63,7 +57,6 @@
   background: var(--primary-accent);
 }
 
-/* ── panes ──────────────────────────────────────────────────────────── */
 .pane {
   display: flex;
   flex: 1;
@@ -80,7 +73,6 @@
   overflow: hidden;
 }
 
-/* ── tabs ───────────────────────────────────────────────────────────── */
 .tabbar {
   display: flex;
   flex: 0 0 auto;
@@ -114,7 +106,6 @@
   color: var(--foreground);
 }
 
-/* Active tab marker: accent only in the focused pane, grey in the others. */
 .tab--active::after {
   content: "";
   position: absolute;
@@ -160,7 +151,6 @@
   background: #ffffff14;
 }
 
-/* ── empty pane ─────────────────────────────────────────────────────── */
 .empty-pane {
   display: flex;
   flex: 1;

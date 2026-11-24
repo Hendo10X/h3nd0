@@ -2,7 +2,6 @@ import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 
-/** Editor chrome: everything except syntax colours. Reads the Foglamp CSS variables. */
 const chrome = EditorView.theme(
   {
     "&": {
@@ -48,11 +47,7 @@ const chrome = EditorView.theme(
   { dark: true },
 );
 
-/**
- * Syntax colours. Foglamp is near-monochrome, so most tokens stay in the grey range and colour
- * is saved for things the eye hunts for: strings, numbers, types. Provisional until a VS Code
- * theme importer exists (Beta).
- */
+// TODO: replace with VS Code theme import (Beta).
 const syntax = HighlightStyle.define([
   { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword], color: "#c8c8c8", fontWeight: "500" },
   { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: "#6b6b6b", fontStyle: "italic" },

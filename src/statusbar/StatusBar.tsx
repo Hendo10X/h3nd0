@@ -9,7 +9,6 @@ export interface StatusMessage {
 }
 
 interface StatusBarProps {
-  /** Null when the focused pane is empty. */
   language: Language | null;
   cursor: CursorInfo | null;
   message: StatusMessage | null;

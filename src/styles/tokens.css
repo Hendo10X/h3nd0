@@ -1,9 +1,4 @@
-/*
- * Foglamp design tokens (dark). Source of truth: the PRD's "Design system" section.
- * Components read these variables; they never hard-code colours.
- */
 :root {
-  /* surfaces */
   --background: #0f0f0f;
   --sidebar: #0a0a0a;
   --card: #171717;
@@ -11,43 +6,35 @@
   --muted: #262626;
   --accent: #262626;
 
-  /* text */
   --foreground: #fafafa;
   --muted-foreground: #a1a1a1;
 
-  /* lines */
   --border: #ffffff1a;
   --input: #ffffff26;
 
-  /* signal */
   --primary-accent: #3080ff;
   --destructive: #ff6568;
 
-  /* accent marks: file types */
   --lang-typescript: #0ea5e9;
   --lang-javascript: #f59e0b;
   --lang-python: #8b5cf6;
   --lang-go: #06b6d4;
   --lang-other: #64748b;
 
-  /* accent marks: agent state */
   --agent-working: #f97316;
   --agent-done: #10b981;
   --needs-approval: #f59e0b;
   --error: #ef4444;
 
-  /* type */
   --font-ui: "Instrument Sans", system-ui, sans-serif;
   --font-code: "Geist Mono", ui-monospace, monospace;
   --text-ui: 12.5px;
   --text-code: 13px;
 
-  /* shape */
   --radius-control: 6px;
   --radius-floating: 10px;
   --statusbar-height: 24px;
 
-  /* floating surfaces only (palette, prompt bar, toasts) — panes use hairlines, never shadows */
   --shadow-floating:
     inset 0 0 0 1px #ffffff08,
     0 1px 2px #00000066,

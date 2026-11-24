@@ -1,6 +1,5 @@
 import type { Extension } from "@codemirror/state";
 
-/** Files above this size open with highlighting off (PRD: "Large file mode"). */
 export const LARGE_FILE_BYTES = 5 * 1024 * 1024;
 
 export type LanguageId = "typescript" | "javascript" | "python" | "go" | "plain";
@@ -8,12 +7,7 @@ export type LanguageId = "typescript" | "javascript" | "python" | "go" | "plain"
 export interface Language {
   id: LanguageId;
   label: string;
-  /** CSS variable holding this language's accent colour. */
   accentVar: string;
-  /**
-   * Dynamic import: each parser is its own chunk, fetched the first time a file of that
-   * language opens. Opening only TypeScript never loads the Python or Go parsers.
-   */
   load: () => Promise<Extension>;
 }
 
@@ -64,7 +58,6 @@ export function languageForPath(path: string): Language {
   return LANGUAGES[BY_EXTENSION[ext] ?? "plain"];
 }
 
-/** The editor extension to use for a file, honouring large file mode. */
 export async function syntaxFor(language: Language, sizeBytes: number): Promise<Extension> {
   return sizeBytes > LARGE_FILE_BYTES ? [] : language.load();
 }

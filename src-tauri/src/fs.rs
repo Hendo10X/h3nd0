@@ -1,15 +1,9 @@
-//! Pure file-system operations: no Tauri, no app state. Callers authorize paths first (access.rs).
-
 use serde::Serialize;
 use serde::ser::SerializeStruct;
 use std::io;
 use std::path::Path;
 
-/// Refuse to load anything bigger into the webview. Large file mode (5 MB, no highlighting)
-/// covers big source files; past this cap it's almost certainly a log dump or a data file.
 const MAX_OPEN_BYTES: u64 = 64 * 1024 * 1024;
-
-/// Git's heuristic: a NUL byte in the first 8 KB means "binary".
 const BINARY_SNIFF_BYTES: usize = 8 * 1024;
 
 #[derive(Debug, Serialize)]
@@ -51,7 +45,7 @@ pub enum FsError {
 }
 
 impl FsError {
-    /// Stable machine-readable tag the frontend can switch on. Messages may change; kinds don't.
+    // Keep in sync with FsErrorKind in src/core/fs.ts.
     fn kind(&self) -> &'static str {
         match self {
             Self::NotFound => "notFound",
@@ -81,7 +75,6 @@ impl From<io::Error> for FsError {
     }
 }
 
-/// Crosses the IPC boundary as `{ kind, message }`, which the TS side types as `FsError`.
 impl Serialize for FsError {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("FsError", 2)?;
@@ -105,28 +98,26 @@ pub fn read_text_file(path: &Path) -> Result<TextFile, FsError> {
     if bytes.iter().take(BINARY_SNIFF_BYTES).any(|&b| b == 0) {
         return Err(FsError::Binary);
     }
-    // Refuse rather than decode lossily: replacing bad bytes with U+FFFD would corrupt the file on save.
+    // No lossy decoding: replacing bad bytes would corrupt the file on save.
     let text = String::from_utf8(bytes).map_err(|_| FsError::NotUtf8)?;
 
     Ok(TextFile { path: path.to_string_lossy().into_owned(), text, size_bytes: size })
 }
 
-/// One level of a folder, for the lazily-expanded file tree. Folders first, then
-/// case-insensitive by name. Skips `.git` and anything the folder's ignore files exclude.
 pub fn list_dir(dir: &Path) -> Result<Vec<DirEntry>, FsError> {
     if !std::fs::metadata(dir)?.is_dir() {
         return Err(FsError::NotADirectory);
     }
 
+    // TODO: parent .gitignore lookup doesn't stop at the workspace root.
     let walker = ignore::WalkBuilder::new(dir)
         .max_depth(Some(1))
-        .hidden(false) // show dotfiles (.github, .env.example), as VS Code does
-        .require_git(false) // honour .gitignore even in a folder that isn't a git repo
+        .hidden(false)
+        .require_git(false)
         .filter_entry(|entry| entry.file_name() != ".git")
         .build();
 
     let mut entries: Vec<DirEntry> = walker
-        // An unreadable entry (permissions, a broken link) is skipped, not fatal to the whole folder.
         .filter_map(Result::ok)
         .filter(|entry| entry.depth() == 1)
         .map(|entry| DirEntry {
@@ -151,7 +142,7 @@ mod tests {
         let path = dir.file("a.ts", "const π = 3.14;\n".as_bytes());
         let file = read_text_file(&path).unwrap();
         assert_eq!(file.text, "const π = 3.14;\n");
-        assert_eq!(file.size_bytes, 17); // π is 2 bytes in UTF-8
+        assert_eq!(file.size_bytes, 17);
     }
 
     #[test]
@@ -176,7 +167,7 @@ mod tests {
     #[test]
     fn invalid_utf8_is_rejected() {
         let dir = TempDir::new("latin1");
-        let path = dir.file("old.txt", b"caf\xe9"); // "café" in Latin-1, not UTF-8
+        let path = dir.file("old.txt", b"caf\xe9");
         assert!(matches!(read_text_file(&path), Err(FsError::NotUtf8)));
     }
 

@@ -3,7 +3,6 @@ import type { CursorInfo } from "../editor/Editor";
 import type { Documents } from "./documents";
 import type { Layout } from "./layout";
 
-/** What workspace components need from the app. Provided once in App, read anywhere below it. */
 export interface WorkspaceApi {
   layout: Accessor<Layout>;
   documents: Documents;

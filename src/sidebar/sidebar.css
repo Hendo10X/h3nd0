@@ -22,7 +22,6 @@
   }
 }
 
-/* Fixed width, so content doesn't reflow (and text doesn't re-wrap) while the panel animates. */
 .sidebar__inner {
   display: flex;
   flex-direction: column;
@@ -96,7 +95,6 @@
   outline-offset: 1px;
 }
 
-/* ── file tree ──────────────────────────────────────────────────────── */
 .filetree {
   flex: 1;
   min-height: 0;
@@ -132,7 +130,6 @@
   text-overflow: ellipsis;
 }
 
-/* Chevron and dot share a 12px slot so names line up at every depth. */
 .tree-row__chevron {
   flex: none;
   opacity: 0.6;

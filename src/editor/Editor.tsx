@@ -24,15 +24,12 @@ export interface CursorInfo {
 }
 
 interface EditorProps {
-  /** Key into `documents`. Changing it swaps the shown file without recreating the view. */
   path: string;
   documents: Documents;
-  /** When true, the editor takes keyboard focus whenever it shows a file. */
   focused: boolean;
   onCursorChange?: (cursor: CursorInfo) => void;
 }
 
-/** The fixed set of editing behaviours every buffer gets. Chosen one by one; no `basicSetup`. */
 const coreExtensions = [
   lineNumbers(),
   highlightActiveLineGutter(),
@@ -41,8 +38,6 @@ const coreExtensions = [
   history(),
   drawSelection(),
   dropCursor(),
-  // Multi-cursor, VS Code style: Alt+click adds a cursor, Shift+Alt+drag selects a column.
-  // (CodeMirror's defaults are Ctrl+click and Alt+drag, which would surprise VS Code users.)
   EditorState.allowMultipleSelections.of(true),
   EditorView.clickAddsSelectionRange.of((event) => event.altKey && !event.shiftKey),
   rectangularSelection({ eventFilter: (event) => event.altKey && event.shiftKey }),
@@ -53,11 +48,7 @@ const coreExtensions = [
   h3nd0Theme,
 ];
 
-/**
- * One compartment shared by every state. States outlive editor views (they're kept in the
- * document registry), so a state made in one pane may later be shown in another. A per-view
- * compartment would then be a key that state has never heard of.
- */
+// Shared by every state: states outlive views and may be shown in another pane.
 const languageSlot = new Compartment();
 
 function createState(text: string): EditorState {
@@ -77,7 +68,6 @@ export function Editor(props: EditorProps) {
 
   const report = () => view && props.onCursorChange?.(cursorInfo(view.state));
 
-  // Parsers load asynchronously. Each load takes a ticket per path; a stale result is dropped.
   const latestLoad = new Map<string, number>();
 
   async function loadLanguage(path: string) {
@@ -93,7 +83,6 @@ export function Editor(props: EditorProps) {
     if (view && shownPath === path) {
       view.dispatch({ effects });
     } else {
-      // The user switched tabs while the parser loaded: apply it to the stored state instead.
       const stored = props.documents.get(path)?.state;
       if (stored) props.documents.saveState(path, stored.update({ effects }).state);
     }
@@ -119,7 +108,7 @@ export function Editor(props: EditorProps) {
   onMount(() => {
     view = new EditorView({
       parent: host,
-      // A view-level hook, not an extension: it must not travel with the state into another pane.
+      // View-level hook, not an extension, so it doesn't travel with the state.
       dispatchTransactions(transactions, v) {
         v.update(transactions);
         if (transactions.some((tr) => tr.selection || tr.docChanged)) report();

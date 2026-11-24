@@ -1,7 +1,3 @@
-/**
- * Every user action is a named command. Keybindings, the command palette (Cmd+Shift+P) and,
- * later, extensions all trigger actions by command id. None of them call feature code directly.
- */
 export interface Command {
   id: string;
   title: string;

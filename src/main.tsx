@@ -1,7 +1,5 @@
 import { render } from "solid-js/web";
 
-// Fonts are bundled, not fetched from a CDN: a desktop app must work offline and start fast.
-// Latin subsets only, to keep the installer small.
 import "@fontsource/instrument-sans/latin-400.css";
 import "@fontsource/instrument-sans/latin-600.css";
 import "@fontsource/geist-mono/latin-400.css";

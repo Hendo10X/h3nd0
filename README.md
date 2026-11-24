@@ -1,29 +1,26 @@
 # h3nd0
 
-*Pronounced "hendo".* A minimal, open-source code editor for macOS and Windows.
-Agents plug in over ACP and their work lands as reviewable diffs. No chat panel,
-no marketplace.
+A minimal code editor for macOS and Windows. Agents plug in over ACP and their work lands as reviewable diffs.
 
-> Status: pre-alpha.
+> Pre-alpha. Not ready for use.
+
+## Stack
+
+Tauri 2 · Rust · SolidJS · CodeMirror 6
 
 ## Develop
 
-Requires Node 22+, pnpm, Rust (stable), and on Windows the Visual Studio
-"Desktop development with C++" workload (MSVC + Windows SDK).
+Requires Node 22+, pnpm, Rust, and on Windows the Visual Studio C++ workload with the Windows SDK.
 
 ```sh
 pnpm install
-pnpm tauri dev  # desktop app with hot reload
-pnpm dev        # webview only, in a browser at http://localhost:1420
-pnpm build      # type-check + production bundle
-pnpm test       # frontend unit tests (Vitest)
-cd src-tauri && cargo test
+pnpm tauri dev
 ```
 
-## Learning
-
-This project is built as a learning exercise. Every step has a lesson in
-[`learn/`](learn/README.md).
+```sh
+pnpm test                    # frontend tests
+cd src-tauri && cargo test   # Rust tests
+```
 
 ## License
 

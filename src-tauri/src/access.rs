@@ -1,10 +1,3 @@
-//! Which paths the webview may read. The webview is untrusted: if malicious JavaScript ever
-//! ran in it, it could call our commands with any path it likes. So every path is checked
-//! here, in Rust, before any disk access.
-//!
-//! Allowed: anything inside the open workspace folder, plus individual files the user picked
-//! in a native dialog that Rust itself opened (the path never passed through JavaScript).
-
 use crate::fs::FsError;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -16,33 +9,23 @@ pub struct Access {
 }
 
 impl Access {
-    /// `root` must already be canonical (see `canonical`).
     pub fn set_root(&mut self, root: PathBuf) {
         self.root = Some(root);
     }
 
-    /// `path` must already be canonical.
     pub fn allow_picked(&mut self, path: PathBuf) {
         self.picked.insert(path);
     }
 
-    /// Resolves `path` to its canonical form and checks it's allowed.
-    ///
-    /// Canonicalizing first is what makes this safe: it resolves `..` segments and symlinks,
-    /// so `root/../secret` or a symlink inside the project that points outside it both
-    /// resolve to their real location and fail the check.
     pub fn authorize(&self, path: &Path) -> Result<PathBuf, FsError> {
+        // Canonicalize before checking, so `..` and symlinks can't escape the root.
         let path = canonical(path)?;
-        // Path::starts_with compares whole components: "D:\proj-evil" does NOT start with
-        // "D:\proj". A string prefix check would wrongly say it does.
+        // Component-wise: "D:\proj-evil" does not start with "D:\proj".
         let inside_root = self.root.as_deref().is_some_and(|root| path.starts_with(root));
         if inside_root || self.picked.contains(&path) { Ok(path) } else { Err(FsError::OutsideWorkspace) }
     }
 }
 
-/// One canonical spelling per file: absolute, symlinks and `..` resolved, true on-disk casing on
-/// Windows, and no `\\?\` prefix. Paths sent to the webview always come from here, so the
-/// frontend can compare paths as plain strings.
 pub fn canonical(path: &Path) -> Result<PathBuf, FsError> {
     Ok(dunce::canonicalize(path)?)
 }

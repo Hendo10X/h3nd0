@@ -1,9 +1,5 @@
 import type { TextFile } from "./core/fs";
 
-/**
- * Buffer shown at launch, before any file is opened.
- * Has the same shape as a file read from disk, so the editor treats it no differently.
- */
 const text = `// h3nd0 — the editor is just for code.
 // Agents are workers you send off and review, not sidekicks you talk to.
 //

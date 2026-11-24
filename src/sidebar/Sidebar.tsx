@@ -18,10 +18,6 @@ interface SidebarProps {
   onError: (message: string) => void;
 }
 
-/**
- * Hidden by default (PRD: launch state is editor + status bar only). Slides in from the left
- * and remembers its width while the app runs.
- */
 export function Sidebar(props: SidebarProps) {
   const [dragging, setDragging] = createSignal(false);
 
@@ -29,7 +25,7 @@ export function Sidebar(props: SidebarProps) {
     event.preventDefault();
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
-    setDragging(true); // turns off the width transition, so the edge follows the pointer exactly
+    setDragging(true);
     const move = (e: PointerEvent) =>
       props.onResize(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, e.clientX)));
     const up = () => {
@@ -47,7 +43,6 @@ export function Sidebar(props: SidebarProps) {
       classList={{ "sidebar--open": props.open, "sidebar--dragging": dragging() }}
       style={{ "--sidebar-width": `${props.width}px` }}
       aria-hidden={!props.open}
-      // `inert` takes a closed sidebar out of Tab order and away from screen readers.
       {...{ inert: !props.open ? true : undefined }}
     >
       <div class="sidebar__inner">
@@ -68,7 +63,6 @@ export function Sidebar(props: SidebarProps) {
               <header class="sidebar__header" title={workspace().root}>
                 {workspace().name}
               </header>
-              {/* Keyed on root: opening another folder builds a fresh tree, not a patched one. */}
               <Show when={workspace().root} keyed>
                 {(root) => (
                   <FileTree root={root} activePath={props.activePath} onOpen={props.onOpenFile} onError={props.onError} />

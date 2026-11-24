@@ -4,12 +4,9 @@ version = "0.0.1"
 description = "A minimal code editor. Agents plug in over ACP; their work lands as reviewable diffs."
 license = "MIT"
 edition = "2024"
-# Minimum supported Rust. Edition 2024's resolver skips crate versions needing a newer Rust,
-# so setting this too low silently picks *older* dependencies (tauri 2.12 needs 1.90).
+# Edition 2024 resolves dependencies against this; too low silently picks older crates.
 rust-version = "1.90"
 
-# The app logic lives in a library so it can be unit-tested without starting a window.
-# main.rs is a two-line binary that calls into it.
 [lib]
 name = "h3nd0_lib"
 path = "src/lib.rs"
@@ -18,28 +15,21 @@ path = "src/lib.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# Tauri's Rust crates and npm packages are two halves of one IPC protocol and must share a
-# major.minor. "~2.12" means >=2.12.0, <2.13.0; package.json pins the npm side the same way.
-# Upgrade both files together, on purpose.
+# Must share major.minor with @tauri-apps/* in package.json. Upgrade both together.
 tauri = { version = "~2.12", features = [] }
 tauri-plugin-dialog = "~2.8"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
-# ripgrep's directory walker: honours .gitignore / .ignore / global git excludes.
 ignore = "0.4.35"
-# canonicalize() without Windows' \\?\ "verbatim" prefix, so paths stay readable and comparable.
 dunce = "1.0.5"
-# File watching (re-exports `notify`); batches bursts of events, e.g. a git checkout.
-# 0.8 needs Rust 1.91; cargo's MSRV-aware resolver kept us on 0.7.
 notify-debouncer-mini = "0.7.0"
 
 [dev-dependencies]
 serde_json = "1"
 
-# Release builds are optimised for size: the PRD caps the installer at 15 MB.
 [profile.release]
-opt-level = "s"     # optimise for size over raw speed
-lto = true          # link-time optimisation across all crates
-codegen-units = 1   # slower compile, smaller and faster binary
-panic = "abort"     # no unwinding tables
-strip = true        # drop debug symbols from the shipped binary
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

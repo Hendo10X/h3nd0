@@ -17,7 +17,6 @@ body {
   font-family: var(--font-ui);
   font-size: var(--text-ui);
   -webkit-font-smoothing: antialiased;
-  /* A desktop app, not a document: no rubber-band scroll, no accidental text selection of UI chrome. */
   overflow: hidden;
   user-select: none;
 }
@@ -28,7 +27,6 @@ body {
   height: 100%;
 }
 
-/* Sidebar + editor area, side by side. */
 .app__body {
   display: flex;
   min-height: 0;

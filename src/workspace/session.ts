@@ -15,6 +15,8 @@ export interface UiState {
   sidebarOpen: boolean;
   sidebarWidth: number;
   sidebarView: "files" | "search";
+  agentKind: "claude" | "gemini";
+  agentStats: Record<string, { runs: number; proposed: number; accepted: number; rejected: number }>;
 }
 
 export const MAX_RECENT_FILES = 10;
@@ -28,6 +30,8 @@ export const DEFAULT_UI_STATE: UiState = {
   sidebarOpen: true,
   sidebarWidth: 260,
   sidebarView: "files",
+  agentKind: "claude",
+  agentStats: {},
 };
 
 const isString = (v: unknown): v is string => typeof v === "string";
@@ -53,7 +57,20 @@ export function parseUiState(text: string | null): UiState {
     sidebarOpen: typeof raw.sidebarOpen === "boolean" ? raw.sidebarOpen : d.sidebarOpen,
     sidebarWidth: typeof raw.sidebarWidth === "number" && raw.sidebarWidth >= 160 && raw.sidebarWidth <= 600 ? raw.sidebarWidth : d.sidebarWidth,
     sidebarView: raw.sidebarView === "search" ? "search" : "files",
+    agentKind: raw.agentKind === "gemini" ? "gemini" : "claude",
+    agentStats: parseStats(raw.agentStats),
   };
+}
+
+function parseStats(value: unknown): UiState["agentStats"] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: UiState["agentStats"] = {};
+  for (const [name, raw] of Object.entries(value as Record<string, unknown>)) {
+    const r = raw as Record<string, unknown>;
+    const n = (k: string) => (typeof r?.[k] === "number" && (r[k] as number) >= 0 ? (r[k] as number) : 0);
+    out[name] = { runs: n("runs"), proposed: n("proposed"), accepted: n("accepted"), rejected: n("rejected") };
+  }
+  return out;
 }
 
 export function addRecentFile(list: readonly RecentFile[], entry: RecentFile): RecentFile[] {

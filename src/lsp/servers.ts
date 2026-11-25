@@ -1,6 +1,6 @@
 import { lspSend, lspStart, lspStop, type ServerFamily } from "../core/lsp";
 import { languageForPath } from "../editor/languages";
-import { LspClient } from "./client";
+import { JsonRpcClient } from "../core/jsonrpc";
 import { pathToUri, uriToPath } from "./uri";
 
 export interface Position {
@@ -47,7 +47,7 @@ export type ServerStatus =
 type Untrusted = (serverName: string) => void;
 
 interface Session {
-  client: LspClient;
+  client: JsonRpcClient;
   id: number;
   name: string;
   open: Map<string, number>;
@@ -58,6 +58,16 @@ interface Session {
 }
 
 const CHANGE_DEBOUNCE_MS = 150;
+
+// Servers ask these during startup; sensible defaults keep them happy without configuration.
+const LSP_DEFAULT_HANDLERS: Record<string, (params: unknown) => unknown> = {
+  "workspace/configuration": (params) => ((params as { items?: unknown[] }).items ?? []).map(() => null),
+  "window/workDoneProgress/create": () => null,
+  "client/registerCapability": () => null,
+  "client/unregisterCapability": () => null,
+  "window/showMessageRequest": () => null,
+  "workspace/workspaceFolders": () => null,
+};
 
 const INSTALL_HINTS: Record<ServerFamily, string> = {
   typescript: "TypeScript support needs TypeScript 7 in the project, or typescript-language-server",
@@ -142,13 +152,13 @@ export class LanguageServers {
   }
 
   private async start(family: ServerFamily): Promise<Session | null> {
-    let client: LspClient | undefined;
+    let client: JsonRpcClient | undefined;
     let id = 0;
     this.setStatus(family, { state: "starting" });
     try {
       const started = await lspStart(
         family,
-        (message) => client?.handle(message as Parameters<LspClient["handle"]>[0]),
+        (message) => client?.handle(message as Parameters<JsonRpcClient["handle"]>[0]),
         () => this.onExit(family, client),
       );
       if (started.status === "missing") {
@@ -163,7 +173,8 @@ export class LanguageServers {
         return null;
       }
       id = started.id;
-      client = new LspClient((message) => void lspSend(id, message));
+      client = new JsonRpcClient((message) => void lspSend(id, message));
+      for (const [method, handler] of Object.entries(LSP_DEFAULT_HANDLERS)) client.onRequest(method, handler);
       const name = started.name;
       client.on("textDocument/publishDiagnostics", (params) => {
         const { uri, diagnostics } = params as { uri: string; diagnostics: LspDiagnostic[] };
@@ -206,7 +217,7 @@ export class LanguageServers {
     }
   }
 
-  private onExit(family: ServerFamily, client: LspClient | undefined) {
+  private onExit(family: ServerFamily, client: JsonRpcClient | undefined) {
     client?.close();
     this.sessions.delete(family);
     if (!this.disposed) this.setStatus(family, { state: "stopped" });

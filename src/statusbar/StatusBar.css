@@ -91,3 +91,46 @@
   background: var(--muted);
   color: var(--foreground);
 }
+
+/* Shorter than the bar, so it never touches the bar's top or bottom edge. */
+.statusbar__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 16px;
+  padding: 0 9px;
+  line-height: 16px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--agent-tone) 14%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  cursor: default;
+}
+
+.statusbar__agent-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agent-tone);
+}
+
+.statusbar__agent--working {
+  --agent-tone: var(--primary-accent);
+}
+
+.statusbar__agent--waiting {
+  --agent-tone: var(--needs-approval);
+}
+
+.statusbar__agent--review {
+  --agent-tone: var(--primary-accent);
+}
+
+.statusbar__agent--done {
+  --agent-tone: var(--agent-done);
+}
+
+.statusbar__agent--failed {
+  --agent-tone: var(--error);
+}

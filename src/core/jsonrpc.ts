@@ -1,9 +1,10 @@
-// A minimal JSON-RPC 2.0 client: matches responses to requests and answers the requests
-// a server sends us. Transport-agnostic, so tests can drive it with plain objects.
+// A minimal JSON-RPC 2.0 peer: matches responses to requests and answers requests the other
+// side sends. Shared by language servers (LSP) and agents (ACP). Transport-agnostic, so
+// tests drive it with plain objects.
 
 type Id = number | string;
 
-interface Message {
+export interface Message {
   jsonrpc: "2.0";
   id?: Id | null;
   method?: string;
@@ -22,24 +23,16 @@ export class ResponseError extends Error {
 }
 
 const METHOD_NOT_FOUND = -32601;
+const INTERNAL_ERROR = -32603;
 
-type ServerRequestHandler = (params: unknown) => unknown;
+// A handler may answer later (a Promise): agents ask questions the user has to answer.
+export type RequestHandler = (params: unknown) => unknown | Promise<unknown>;
 
-// Servers ask these during startup; sensible defaults keep them happy without configuration.
-const DEFAULT_HANDLERS: Record<string, ServerRequestHandler> = {
-  "workspace/configuration": (params) => ((params as { items?: unknown[] }).items ?? []).map(() => null),
-  "window/workDoneProgress/create": () => null,
-  "client/registerCapability": () => null,
-  "client/unregisterCapability": () => null,
-  "window/showMessageRequest": () => null,
-  "workspace/workspaceFolders": () => null,
-};
-
-export class LspClient {
+export class JsonRpcClient {
   private nextId = 1;
   private readonly pending = new Map<Id, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   private readonly listeners = new Map<string, Set<(params: unknown) => void>>();
-  private readonly handlers = new Map<string, ServerRequestHandler>();
+  private readonly handlers = new Map<string, RequestHandler>();
   private closed = false;
 
   constructor(private readonly send: (message: Message) => void) {}
@@ -64,7 +57,7 @@ export class LspClient {
     return () => set.delete(listener);
   }
 
-  onRequest(method: string, handler: ServerRequestHandler): void {
+  onRequest(method: string, handler: RequestHandler): void {
     this.handlers.set(method, handler);
   }
 
@@ -79,18 +72,27 @@ export class LspClient {
     }
 
     if (message.id != null) {
-      const handler = this.handlers.get(message.method) ?? DEFAULT_HANDLERS[message.method];
-      const reply: Message = handler
-        ? { jsonrpc: "2.0", id: message.id, result: handler(message.params) }
-        : { jsonrpc: "2.0", id: message.id, error: { code: METHOD_NOT_FOUND, message: `Unhandled: ${message.method}` } };
-      this.send(reply);
+      const id = message.id;
+      const handler = this.handlers.get(message.method);
+      if (!handler) {
+        this.send({ jsonrpc: "2.0", id, error: { code: METHOD_NOT_FOUND, message: `Unhandled: ${message.method}` } });
+        return;
+      }
+      Promise.resolve()
+        .then(() => handler(message.params))
+        .then(
+          (result) => this.closed || this.send({ jsonrpc: "2.0", id, result: result ?? null }),
+          (err: unknown) =>
+            this.closed ||
+            this.send({ jsonrpc: "2.0", id, error: { code: err instanceof ResponseError ? err.code : INTERNAL_ERROR, message: String(err instanceof Error ? err.message : err) } }),
+        );
       return;
     }
 
     for (const listener of this.listeners.get(message.method) ?? []) listener(message.params);
   }
 
-  // Fails every outstanding request, so nothing awaits a dead server forever.
+  // Fails every outstanding request, so nothing awaits a dead peer forever.
   close(): void {
     this.closed = true;
     for (const waiter of this.pending.values()) waiter.reject(new ResponseError(-32099, "Server stopped"));

@@ -1,5 +1,7 @@
 use crate::access::{Access, canonical};
 use crate::fs::{self, DirEntry, FsError, TextFile};
+use crate::agents::{self, Agents};
+use crate::secrets;
 use crate::lsp::{self, LspServers};
 use crate::search::{self, FileList, FileMatches, SearchQuery, SearchSummary};
 use crate::terminal::{self, Terminals};
@@ -33,9 +35,11 @@ pub struct AppState {
     search_generation: Arc<AtomicU64>,
     terminals: Arc<Terminals>,
     lsp: Arc<LspServers>,
+    agents: Arc<Agents>,
     trust: Arc<Mutex<TrustStore>>,
     recent: Arc<Mutex<RecentFolders>>,
     ui_state_file: Mutex<Option<PathBuf>>,
+    settings_file: Mutex<Option<PathBuf>>,
 }
 
 impl AppState {
@@ -43,6 +47,7 @@ impl AppState {
         *lock(&self.trust) = TrustStore::load(dir.join("trusted-folders.json"));
         *lock(&self.recent) = RecentFolders::load(dir.join("recent-folders.json"));
         *lock(&self.ui_state_file) = Some(dir.join("ui-state.json"));
+        *lock(&self.settings_file) = Some(dir.join("settings.json"));
     }
 }
 
@@ -388,6 +393,111 @@ pub fn lsp_send(id: u32, message: String, state: State<'_, AppState>) -> Result<
 #[tauri::command]
 pub fn lsp_stop(id: u32, state: State<'_, AppState>) {
     state.lsp.stop(id);
+}
+
+// Keep in sync with AgentStart in src/core/agents.ts.
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum AgentStart {
+    Started { id: u32, name: &'static str, root: String },
+    Missing { hint: &'static str },
+}
+
+// Like lsp_start: the webview names a kind of agent, Rust decides which program that is.
+#[tauri::command]
+pub async fn agent_start(
+    kind: String,
+    on_message: Channel<InvokeResponseBody>,
+    on_exit: Channel<()>,
+    state: State<'_, AppState>,
+) -> Result<AgentStart, FsError> {
+    let root = lock(&state.access).root()?;
+    let agents = Arc::clone(&state.agents);
+    blocking(move || {
+        // Claude refuses to start inside another Claude Code session; say so plainly instead of
+        // letting it fail later with a vague internal error.
+        if kind == "claude" && std::env::var_os("CLAUDECODE").is_some() {
+            return Ok(AgentStart::Missing {
+                hint: "h3nd0 was started from inside a Claude Code session, so Claude can't run here. Start h3nd0 from a normal terminal.",
+            });
+        }
+        let Some(spec) = agents::find_agent(&kind) else { return Ok(AgentStart::Missing { hint: agents::install_hint(&kind) }) };
+        let env: Vec<(&str, String)> = secrets::Secret::for_agent(&kind)
+            .and_then(|secret| secrets::get(secret).map(|key| (secret.env_var(), key)))
+            .into_iter()
+            .collect();
+        let id = agents.spawn(
+            &spec,
+            &root,
+            &env,
+            move |message| {
+                let _ = on_message.send(InvokeResponseBody::Json(message));
+            },
+            move || {
+                let _ = on_exit.send(());
+            },
+        )?;
+        Ok(AgentStart::Started { id, name: spec.name, root: root.to_string_lossy().into_owned() })
+    })
+    .await?
+}
+
+#[derive(Serialize)]
+pub struct AvailableAgent {
+    kind: &'static str,
+    name: &'static str,
+}
+
+// Only agents that are actually installed, so the ask box offers what you can use.
+#[tauri::command]
+pub async fn available_agents() -> Result<Vec<AvailableAgent>, FsError> {
+    blocking(|| {
+        agents::KINDS
+            .iter()
+            .filter_map(|kind| agents::find_agent(kind).map(|spec| AvailableAgent { kind, name: spec.name }))
+            .collect()
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn secret_status() -> Result<secrets::SecretStatus, FsError> {
+    blocking(secrets::status).await
+}
+
+#[tauri::command]
+pub async fn secret_set(name: String, value: String) -> Result<(), FsError> {
+    let secret = secrets::Secret::parse(&name)?;
+    blocking(move || secrets::set(secret, &value)).await?
+}
+
+#[tauri::command]
+pub async fn secret_clear(name: String) -> Result<(), FsError> {
+    let secret = secrets::Secret::parse(&name)?;
+    blocking(move || secrets::clear(secret)).await?
+}
+
+#[tauri::command]
+pub async fn load_settings(state: State<'_, AppState>) -> Result<Option<String>, FsError> {
+    let Some(file) = lock(&state.settings_file).clone() else { return Ok(None) };
+    blocking(move || std::fs::read_to_string(&file).ok().filter(|text| recent::validate_ui_state(text).is_ok())).await
+}
+
+#[tauri::command]
+pub async fn save_settings(text: String, state: State<'_, AppState>) -> Result<(), FsError> {
+    recent::validate_ui_state(&text)?;
+    let Some(file) = lock(&state.settings_file).clone() else { return Ok(()) };
+    blocking(move || recent::write_atomically(&file, &text)).await?
+}
+
+#[tauri::command]
+pub fn agent_send(id: u32, message: String, state: State<'_, AppState>) -> Result<(), FsError> {
+    state.agents.send(id, &message)
+}
+
+#[tauri::command]
+pub fn agent_stop(id: u32, state: State<'_, AppState>) {
+    state.agents.stop(id);
 }
 
 fn watch(app: AppHandle, root: &Path) -> Result<Debouncer<RecommendedWatcher>, FsError> {

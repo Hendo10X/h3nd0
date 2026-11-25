@@ -30,6 +30,8 @@ export const DEFAULT_KEYBINDINGS: readonly Keybinding[] = [
   { key: "Mod+K Mod+Backslash", command: "pane.splitDown" },
   { key: "Mod+Backquote", command: "terminal.toggle" },
   { key: "Mod+Alt+I", command: "insights.toggle" },
+  { key: "Mod+I", command: "agent.ask" },
+  { key: "Mod+Comma", command: "settings.open" },
 ];
 
 const MODIFIER_CODES = new Set([

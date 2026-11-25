@@ -10,6 +10,7 @@ interface InsightsPanelProps {
   insights: ProjectInsights | null;
   loading: boolean;
   error: string | null;
+  agents: Record<string, { runs: number; proposed: number; accepted: number; rejected: number }>;
   onClose: () => void;
 }
 
@@ -80,10 +81,21 @@ export function InsightsPanel(props: InsightsPanelProps) {
               </ul>
             </Show>
 
-            <p class="insights__agents">
+            <div class="insights__agents">
               <span class="insights__label">Agents</span>
-              No agent runs yet
-            </p>
+              <Show when={Object.keys(props.agents).length > 0} fallback={<span>No agent runs yet</span>}>
+                <For each={Object.entries(props.agents).sort((a, b) => b[1].runs - a[1].runs)}>
+                  {([name, s]) => (
+                    <div class="insights__agent-row" title={`${s.proposed} files changed, ${s.accepted} accepted, ${s.rejected} rejected`}>
+                      <span class="insights__agent-name">{name}</span>
+                      <span>
+                        {s.runs} run{s.runs === 1 ? "" : "s"} · {s.accepted}/{s.proposed} accepted
+                      </span>
+                    </div>
+                  )}
+                </For>
+              </Show>
+            </div>
           </>
         )}
       </Show>

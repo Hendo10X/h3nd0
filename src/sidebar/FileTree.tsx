@@ -281,6 +281,10 @@ export function FileTree(props: FileTreeProps) {
 
   return (
     <div class="filetree-wrap">
+      <div class="filetree__folder" title={props.root}>
+        <FolderIcon open />
+        <span class="filetree__folder-name">{props.title}</span>
+      </div>
       <div
         ref={container}
         class="filetree"

@@ -1,0 +1,30 @@
+.morph-loader {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  border: 2px solid var(--primary-accent);
+  border-radius: 18%;
+  animation: morph 1.6s ease-in-out infinite;
+}
+
+@keyframes morph {
+  0% {
+    border-radius: 18%;
+    transform: rotate(0deg);
+  }
+  50% {
+    border-radius: 50%;
+    transform: rotate(180deg);
+  }
+  100% {
+    border-radius: 18%;
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .morph-loader {
+    animation: none;
+    border-radius: 50%;
+  }
+}

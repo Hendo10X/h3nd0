@@ -28,6 +28,8 @@ export const APP_MENU: readonly Menu[] = [
       separator,
       cmd("file.moveToFolder"),
       separator,
+      cmd("settings.open"),
+      separator,
       cmd("tab.close"),
       separator,
       cmd("window.close"),
@@ -60,6 +62,10 @@ export const APP_MENU: readonly Menu[] = [
       cmd("pane.splitRight"),
       cmd("pane.splitDown"),
     ],
+  },
+  {
+    label: "Agent",
+    entries: [cmd("agent.ask"), cmd("agent.review"), separator, cmd("agent.stop")],
   },
   {
     label: "Window",

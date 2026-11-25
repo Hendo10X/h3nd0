@@ -73,6 +73,16 @@ const coreExtensions = [
 ];
 
 let lastFocused: EditorView | null = null;
+
+// Word wrap is a setting for every editor, so it lives in one shared compartment.
+const wrapSlot = new Compartment();
+let wrapEnabled = false;
+const wrapExtension = () => (wrapEnabled ? EditorView.lineWrapping : []);
+
+export function setWordWrap(on: boolean): void {
+  wrapEnabled = on;
+  for (const view of liveViews.values()) view.dispatch({ effects: wrapSlot.reconfigure(wrapExtension()) });
+}
 const liveViews = new Map<string, EditorView>();
 
 // The view currently showing a file, if any: its state is newer than the stored copy.
@@ -93,7 +103,7 @@ function createState(file: TextFile): EditorState {
   // Tab inserts the file's own indentation (tabs or its space width), not a fixed default.
   const indent = detectIndent(file.text);
   const unit = indent.kind === "tabs" ? "\t" : " ".repeat(indent.size);
-  return EditorState.create({ doc: file.text, extensions: [coreExtensions, languageSlot.of([]), indentUnit.of(unit), lsp] });
+  return EditorState.create({ doc: file.text, extensions: [coreExtensions, languageSlot.of([]), wrapSlot.of(wrapExtension()), indentUnit.of(unit), lsp] });
 }
 
 function cursorInfo(state: EditorState): CursorInfo {
@@ -140,6 +150,8 @@ export function Editor(props: EditorProps) {
     if (shownPath !== undefined && liveViews.get(shownPath) === view) liveViews.delete(shownPath);
     liveViews.set(path, view);
     shownPath = path;
+    // A stored state may predate the latest word-wrap setting.
+    view.dispatch({ effects: wrapSlot.reconfigure(wrapExtension()) });
     if (isNew) {
       props.documents.saveState(path, view.state);
       void loadLanguage(path);

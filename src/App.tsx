@@ -11,6 +11,25 @@ import { QuickOpen, type QuickOpenItem } from "./search/QuickOpen";
 import { TitleBar } from "./titlebar/TitleBar";
 import { TerminalDock } from "./terminal/TerminalDock";
 import { InsightsPanel } from "./insights/InsightsPanel";
+import { createAgentController, type AgentStats } from "./agents/controller";
+import { AgentPrompt } from "./agents/AgentPrompt";
+import { AgentCard } from "./agents/AgentCard";
+import { ReviewPanel } from "./agents/ReviewPanel";
+import type { AgentKind } from "./core/agents";
+import { SettingsPanel } from "./settings/SettingsPanel";
+import { AUTO_SAVE_DELAY_MS, DEFAULT_SETTINGS, parseSettings, type Settings } from "./settings/settings";
+import {
+  availableAgents,
+  clearSecret,
+  loadSettings,
+  saveSettings,
+  secretStatus,
+  setSecret,
+  type AvailableAgent,
+  type SecretName,
+  type SecretStatus,
+} from "./core/settings";
+import { setWordWrap } from "./editor/Editor";
 import { projectInsights, type ProjectInsights } from "./core/insights";
 import { LanguageServers, familyFor, type ServerStatus } from "./lsp/servers";
 import { detectIndent, formatIndent } from "./editor/indent";
@@ -75,6 +94,14 @@ export function App() {
   const [insights, setInsights] = createSignal<{ root: string; data: ProjectInsights } | null>(null);
   const [insightsLoading, setInsightsLoading] = createSignal(false);
   const [insightsError, setInsightsError] = createSignal<string | null>(null);
+  const [agentKind, setAgentKind] = createSignal<AgentKind>("claude");
+  const [agentStats, setAgentStats] = createSignal<Record<string, AgentStats>>({});
+  const [agentPromptOpen, setAgentPromptOpen] = createSignal(false);
+  const [reviewOpen, setReviewOpen] = createSignal(false);
+  const [settings, setSettings] = createSignal<Settings>(DEFAULT_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
+  const [secrets, setSecrets] = createSignal<SecretStatus>({ anthropic: false, gemini: false });
+  const [installedAgents, setInstalledAgents] = createSignal<AvailableAgent[]>([]);
   const [terminalFocusRequest, setTerminalFocusRequest] = createSignal(0);
 
   const activePath = createMemo(() => L.focusedPane(layout()).active);
@@ -345,6 +372,8 @@ export function App() {
       setSidebarWidth(state.sidebarWidth);
       setSidebarView(state.sidebarView);
       setRecentFiles(state.recentFiles);
+      setAgentKind(state.agentKind);
+      setAgentStats(state.agentStats);
       setRecentFolders(await loadRecentFolders());
       if (state.lastFolder && (await openRecent(state.lastFolder))) {
         setSidebarOpen(state.sidebarOpen);
@@ -375,6 +404,8 @@ export function App() {
       sidebarOpen: sidebarOpen(),
       sidebarWidth: sidebarWidth(),
       sidebarView: sidebarView(),
+      agentKind: agentKind(),
+      agentStats: agentStats(),
     };
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -558,6 +589,108 @@ export function App() {
     },
   });
 
+  const agents = createAgentController({
+    root: () => workspace()?.root ?? null,
+    documents,
+    status: setMessage,
+    stats: agentStats,
+    setStats: setAgentStats,
+  });
+  // A different folder means a different agent session: the old one would edit the wrong files.
+  createEffect(on(() => workspace()?.root, () => agents.stop(), { defer: true }));
+  onCleanup(() => agents.stop());
+
+  // Settings: loaded once, applied live, saved on every change.
+  if (isTauri()) {
+    void loadSettings().then((text) => setSettings(parseSettings(text)));
+    void availableAgents().then(setInstalledAgents);
+  }
+  createEffect(() => document.documentElement.style.setProperty("--text-code", `${settings().editorFontSize}px`));
+  createEffect(() => setWordWrap(settings().wordWrap));
+  const updateSettings = (patch: Partial<Settings>) => {
+    const next = { ...settings(), ...patch };
+    setSettings(next);
+    if (isTauri()) void saveSettings(JSON.stringify(next)).catch(() => {});
+  };
+
+  const [editTick, setEditTick] = createSignal(0);
+  documents.onEdited = () => setEditTick((n) => n + 1);
+  let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(() => {
+    editTick();
+    clearTimeout(autoSaveTimer);
+    if (settings().autoSave !== "afterDelay") return;
+    autoSaveTimer = setTimeout(() => {
+      if (documents.dirtyPaths().length > 0) void files.saveAll();
+    }, AUTO_SAVE_DELAY_MS);
+  });
+  onCleanup(() => clearTimeout(autoSaveTimer));
+
+  async function openSettings() {
+    setSettingsOpen(true);
+    if (!isTauri()) return;
+    setSecrets(await secretStatus());
+    setInstalledAgents(await availableAgents());
+  }
+  commands.register({ id: "settings.open", title: "Settings…", run: openSettings });
+
+  async function saveKey(name: SecretName, value: string): Promise<boolean> {
+    try {
+      await setSecret(name, value);
+      setSecrets(await secretStatus());
+      // A running agent read its environment at start; restart it so the next task uses the key.
+      agents.stop();
+      setMessage({ tone: "info", text: "Key saved to the system credential store" });
+      return true;
+    } catch (err) {
+      showError(isFsError(err) ? err.message : String(err));
+      return false;
+    }
+  }
+
+  async function removeKey(name: SecretName) {
+    try {
+      await clearSecret(name);
+      setSecrets(await secretStatus());
+      agents.stop();
+    } catch (err) {
+      showError(isFsError(err) ? err.message : String(err));
+    }
+  }
+
+  // Offers only installed agents, starting with your default (or whatever is there).
+  async function openAgentPrompt() {
+    const installed = isTauri() ? await availableAgents() : installedAgents();
+    setInstalledAgents(installed);
+    if (!installed.some((a) => a.kind === agentKind())) {
+      const preferred = installed.find((a) => a.kind === settings().defaultAgent) ?? installed[0];
+      if (preferred) setAgentKind(preferred.kind);
+    }
+    setAgentPromptOpen(true);
+  }
+  commands.register({ id: "agent.ask", title: "Ask Agent…", run: openAgentPrompt });
+  commands.register({
+    id: "agent.review",
+    title: "Review Agent Changes",
+    run: () => {
+      if (agents.changes().length === 0) setMessage({ tone: "info", text: "No agent changes to review" });
+      else setReviewOpen(true);
+    },
+  });
+  commands.register({ id: "agent.stop", title: "Stop Agent", run: () => agents.cancel() });
+
+  const agentPill = createMemo((): { label: string; tone: "working" | "waiting" | "review" | "done" | "failed" } | null => {
+    const state = agents.state();
+    const pending = agents.changes().length;
+    const name = agents.agentName();
+    if (agents.permission()) return { label: `${name} · needs your OK`, tone: "waiting" };
+    if (state && (state.status === "starting" || state.status === "working")) return { label: `${name} · working`, tone: "working" };
+    if (pending > 0) return { label: `${pending} to review`, tone: "review" };
+    if (state?.status === "failed") return { label: `${name} · failed`, tone: "failed" };
+    if (state?.status === "done") return { label: `${name} · done`, tone: "done" };
+    return null;
+  });
+
   commands.register({ id: "commandPalette.show", title: "Show All Commands", run: () => void setPaletteMode("commands") });
 
   // Every command except the palette itself, with its shortcut, for Ctrl+Shift+P.
@@ -655,7 +788,7 @@ export function App() {
 
   return (
     <WorkspaceContext.Provider value={workspaceApi}>
-      <div class="app" classList={{ "app--restoring": !ready() }}>
+      <div class="app" classList={{ "app--restoring": !ready(), "app--agent-card": agents.state() !== null }}>
         <TitleBar
           menus={APP_MENU}
           titleFor={commandTitle}
@@ -727,7 +860,53 @@ export function App() {
             insights={insights()?.root === workspace()?.root ? (insights()?.data ?? null) : null}
             loading={insightsLoading()}
             error={insightsError()}
+            agents={agentStats()}
             onClose={() => setInsightsOpen(false)}
+          />
+        </Show>
+        <Show when={agentPromptOpen()}>
+          <AgentPrompt
+            agents={installedAgents()}
+            kind={agentKind()}
+            onKind={setAgentKind}
+            onSend={(text) => void agents.ask(agentKind(), text)}
+            onClose={() => setAgentPromptOpen(false)}
+          />
+        </Show>
+        <Show when={agents.state()}>
+          {(state) => (
+            <AgentCard
+              agent={agents.agentName()}
+              state={state()}
+              changes={agents.changes().length}
+              permission={agents.permission()?.request ?? null}
+              onAnswer={agents.answerPermission}
+              onStop={agents.cancel}
+              onDismiss={agents.dismiss}
+              onReview={() => setReviewOpen(true)}
+            />
+          )}
+        </Show>
+        <Show when={reviewOpen() && agents.changes().length > 0 && workspace()}>
+          {(ws) => (
+            <ReviewPanel
+              root={ws().root}
+              changes={agents.changes()}
+              onAccept={(path, text) => void agents.accept(path, text)}
+              onReject={agents.reject}
+              onClose={() => setReviewOpen(false)}
+            />
+          )}
+        </Show>
+        <Show when={settingsOpen()}>
+          <SettingsPanel
+            settings={settings()}
+            agents={installedAgents()}
+            secrets={secrets()}
+            onChange={updateSettings}
+            onSaveSecret={saveKey}
+            onClearSecret={removeKey}
+            onClose={() => setSettingsOpen(false)}
           />
         </Show>
         <Show when={dialog()}>{(request) => <Dialog request={request()} />}</Show>
@@ -754,6 +933,8 @@ export function App() {
           cursor={activePath() === null ? null : cursor()}
           message={message()}
           file={fileStatus()}
+          agent={agentPill()}
+          onAgent={() => (agents.changes().length > 0 ? setReviewOpen(true) : void openAgentPrompt())}
           insightsOpen={insightsOpen()}
           insightsHint={shortcutLabel("insights.toggle")}
           onToggleInsights={() => commands.run("insights.toggle")}

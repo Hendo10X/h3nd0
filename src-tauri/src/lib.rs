@@ -1,9 +1,11 @@
 mod access;
+mod agents;
 mod fs;
 mod insights;
 mod lsp;
 mod recent;
 mod search;
+mod secrets;
 mod terminal;
 mod trust;
 mod workspace;
@@ -47,6 +49,15 @@ pub fn run() {
             workspace::lsp_start,
             workspace::lsp_send,
             workspace::lsp_stop,
+            workspace::agent_start,
+            workspace::available_agents,
+            workspace::secret_status,
+            workspace::secret_set,
+            workspace::secret_clear,
+            workspace::load_settings,
+            workspace::save_settings,
+            workspace::agent_send,
+            workspace::agent_stop,
             workspace::trust_workspace,
         ])
         .run(tauri::generate_context!())

@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import type { CursorInfo } from "../editor/Editor";
 import type { Language } from "../editor/languages";
+import { MorphLoader } from "../ui/MorphLoader";
 import "./StatusBar.css";
 
 export interface StatusMessage {
@@ -21,6 +22,8 @@ interface StatusBarProps {
   cursor: CursorInfo | null;
   message: StatusMessage | null;
   file: FileStatus | null;
+  agent: { label: string; tone: "working" | "waiting" | "review" | "done" | "failed" } | null;
+  onAgent: () => void;
   insightsOpen: boolean;
   insightsHint: string | null;
   onToggleInsights: () => void;
@@ -95,6 +98,16 @@ export function StatusBar(props: StatusBarProps) {
                 )}
               </Show>
             </>
+          )}
+        </Show>
+        <Show when={props.agent}>
+          {(agent) => (
+            <button class={`statusbar__agent statusbar__agent--${agent().tone}`} onMouseDown={(e) => e.preventDefault()} onClick={() => props.onAgent()}>
+              <Show when={agent().tone === "working"} fallback={<span class="statusbar__agent-dot" aria-hidden="true" />}>
+                <MorphLoader size={10} />
+              </Show>
+              {agent().label}
+            </button>
           )}
         </Show>
         <button

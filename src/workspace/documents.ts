@@ -24,6 +24,8 @@ export class Documents {
   private readonly docs = new Map<string, OpenDocument>();
   private readonly dirty = new Set<string>();
   onDirtyChange: (path: string, dirty: boolean) => void = () => {};
+  // Every edit, not just the first: auto save waits for typing to stop.
+  onEdited: (path: string) => void = () => {};
 
   add(file: TextFile): void {
     if (this.docs.has(file.path)) return;
@@ -52,6 +54,7 @@ export class Documents {
     const doc = this.docs.get(path);
     if (!doc) return;
     this.setDirty(path, !state.doc.eq(doc.baseline));
+    this.onEdited(path);
   }
 
   textToSave(path: string, state: EditorState): string {

@@ -60,9 +60,10 @@ fn local_bin(root: &Path, name: &str) -> Option<PathBuf> {
 }
 
 fn find_program(name: &str, root: &Path) -> Option<PathBuf> {
-    if let Some(local) = local_bin(root, name) {
-        return Some(local);
-    }
+    local_bin(root, name).or_else(|| find_on_path(name))
+}
+
+pub fn find_on_path(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
         .flat_map(|dir| executable_names(name).into_iter().map(move |n| dir.join(n)))

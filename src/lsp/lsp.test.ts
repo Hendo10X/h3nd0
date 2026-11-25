@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Text } from "@codemirror/state";
 import { toDiagnostics, toOffset, toPosition } from "./extension";
-import { LspClient, ResponseError } from "./client";
+import { JsonRpcClient, ResponseError } from "../core/jsonrpc";
 import { pathToUri, uriToPath } from "./uri";
 
 describe("uri", () => {
@@ -20,11 +20,11 @@ describe("uri", () => {
 
 function harness() {
   const sent: Record<string, unknown>[] = [];
-  const client = new LspClient((m) => sent.push({ ...m }));
+  const client = new JsonRpcClient((m) => sent.push({ ...m }));
   return { client, sent };
 }
 
-describe("LspClient", () => {
+describe("JsonRpcClient", () => {
   it("matches responses to requests by id", async () => {
     const { client, sent } = harness();
     const a = client.request("a", {});
@@ -42,23 +42,32 @@ describe("LspClient", () => {
     await expect(pending).rejects.toBeInstanceOf(ResponseError);
   });
 
-  it("answers workspace/configuration with one null per item", () => {
+  it("waits for async handlers before replying", async () => {
     const { client, sent } = harness();
-    client.handle({ jsonrpc: "2.0", id: 7, method: "workspace/configuration", params: { items: [{}, {}] } });
-    expect(sent[0]).toEqual({ jsonrpc: "2.0", id: 7, result: [null, null] });
+    let answer!: (value: string) => void;
+    client.onRequest("session/request_permission", () => new Promise((resolve) => (answer = resolve)));
+    client.handle({ jsonrpc: "2.0", id: 7, method: "session/request_permission", params: {} });
+    await Promise.resolve();
+    expect(sent).toHaveLength(0);
+    answer("allow");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent[0]).toEqual({ jsonrpc: "2.0", id: 7, result: "allow" });
+  });
+
+  it("turns a failing handler into an error reply", async () => {
+    const { client, sent } = harness();
+    client.onRequest("fs/read_text_file", () => {
+      throw new Error("nope");
+    });
+    client.handle({ jsonrpc: "2.0", id: 3, method: "fs/read_text_file", params: {} });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent[0]).toMatchObject({ id: 3, error: { message: "nope" } });
   });
 
   it("answers unknown server requests with MethodNotFound", () => {
     const { client, sent } = harness();
     client.handle({ jsonrpc: "2.0", id: "q", method: "custom/thing" });
     expect((sent[0]!.error as { code: number }).code).toBe(-32601);
-  });
-
-  it("lets custom handlers override the defaults", () => {
-    const { client, sent } = harness();
-    client.onRequest("workspace/configuration", () => ["custom"]);
-    client.handle({ jsonrpc: "2.0", id: 1, method: "workspace/configuration", params: { items: [{}] } });
-    expect(sent[0]).toEqual({ jsonrpc: "2.0", id: 1, result: ["custom"] });
   });
 
   it("delivers notifications to listeners", () => {

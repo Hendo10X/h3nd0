@@ -69,8 +69,8 @@ function PaneView(props: { pane: Pane }) {
   const ws = useWorkspace();
   let section!: HTMLElement;
   const focused = () => ws.layout().focused === props.pane.id;
-  const showTabs = () =>
-    props.pane.tabs.length > 1 || (props.pane.tabs.length === 1 && ws.layout().root.kind === "split");
+  // A single pane shows its tabs in the title bar; split panes each keep their own bar.
+  const showTabs = () => props.pane.tabs.length > 0 && ws.layout().root.kind === "split";
 
   createEffect(() => {
     if (focused() && props.pane.active === null) section.focus();
@@ -102,10 +102,10 @@ function PaneView(props: { pane: Pane }) {
   );
 }
 
-function TabBar(props: { pane: Pane }) {
+export function TabBar(props: { pane: Pane; inTitleBar?: boolean }) {
   const ws = useWorkspace();
   return (
-    <div class="tabbar" role="tablist">
+    <div class="tabbar" classList={{ "tabbar--titlebar": props.inTitleBar === true }} role="tablist">
       <For each={props.pane.tabs}>
         {(path) => {
           const active = () => props.pane.active === path;

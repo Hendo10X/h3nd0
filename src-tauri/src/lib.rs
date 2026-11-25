@@ -1,5 +1,6 @@
 mod access;
 mod fs;
+mod insights;
 mod lsp;
 mod recent;
 mod search;
@@ -36,6 +37,7 @@ pub fn run() {
             workspace::trash_entry,
             workspace::move_entry,
             workspace::list_files,
+            workspace::project_insights,
             workspace::search_project,
             workspace::cancel_search,
             workspace::terminal_spawn,

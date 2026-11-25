@@ -55,6 +55,7 @@ export const APP_MENU: readonly Menu[] = [
       cmd("sidebar.showFiles"),
       cmd("search.show"),
       cmd("terminal.toggle"),
+      cmd("insights.toggle"),
       separator,
       cmd("pane.splitRight"),
       cmd("pane.splitDown"),

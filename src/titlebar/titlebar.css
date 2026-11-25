@@ -128,3 +128,10 @@
   margin: 4px 6px;
   background: var(--border);
 }
+
+.titlebar__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+}

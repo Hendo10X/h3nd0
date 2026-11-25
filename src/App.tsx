@@ -10,12 +10,16 @@ import { Sidebar, type SidebarView } from "./sidebar/Sidebar";
 import { QuickOpen, type QuickOpenItem } from "./search/QuickOpen";
 import { TitleBar } from "./titlebar/TitleBar";
 import { TerminalDock } from "./terminal/TerminalDock";
-import { LanguageServers } from "./lsp/servers";
+import { InsightsPanel } from "./insights/InsightsPanel";
+import { projectInsights, type ProjectInsights } from "./core/insights";
+import { LanguageServers, familyFor, type ServerStatus } from "./lsp/servers";
+import { detectIndent, formatIndent } from "./editor/indent";
+import type { FileStatus } from "./statusbar/StatusBar";
 import { trustWorkspace } from "./core/lsp";
 import { TrustPrompt } from "./workspace/TrustPrompt";
 import { setGotoDefinition, setLanguageServers } from "./lsp/extension";
 import { APP_MENU, shortcutFor } from "./titlebar/menu";
-import { Workspace } from "./workspace/Workspace";
+import { TabBar, Workspace } from "./workspace/Workspace";
 import { WorkspaceContext, type WorkspaceApi } from "./workspace/context";
 import { Documents } from "./workspace/documents";
 import { createFileActions } from "./workspace/fileActions";
@@ -67,6 +71,10 @@ export function App() {
   const [fileList, setFileList] = createSignal<{ root: string; files: string[] } | null>(null);
   const [indexing, setIndexing] = createSignal(false);
   const [terminalOpen, setTerminalOpen] = createSignal(false);
+  const [insightsOpen, setInsightsOpen] = createSignal(false);
+  const [insights, setInsights] = createSignal<{ root: string; data: ProjectInsights } | null>(null);
+  const [insightsLoading, setInsightsLoading] = createSignal(false);
+  const [insightsError, setInsightsError] = createSignal<string | null>(null);
   const [terminalFocusRequest, setTerminalFocusRequest] = createSignal(0);
 
   const activePath = createMemo(() => L.focusedPane(layout()).active);
@@ -110,6 +118,55 @@ export function App() {
   }
 
   let languageServers: LanguageServers | null = null;
+  // Bumped whenever servers are replaced or change state, so status bar memos re-read them.
+  const [lspVersion, setLspVersion] = createSignal(0);
+  const [problems, setProblems] = createSignal({ errors: 0, warnings: 0 });
+  createEffect(() => {
+    lspVersion();
+    const path = activePath();
+    const lsp = languageServers;
+    if (!path || !lsp) return setProblems({ errors: 0, warnings: 0 });
+    const count = (list: { severity?: number }[]) =>
+      setProblems({
+        errors: list.filter((d) => (d.severity ?? 1) === 1).length,
+        warnings: list.filter((d) => d.severity === 2).length,
+      });
+    count(lsp.diagnosticsFor(path));
+    onCleanup(lsp.onDiagnostics(path, count));
+  });
+
+  const serverLabel = (status: ServerStatus | null): FileStatus["server"] => {
+    if (!status) return null;
+    switch (status.state) {
+      case "running":
+        return { label: status.name, tone: "ok", title: `${status.name} language server is running` };
+      case "starting":
+        return { label: "Starting…", tone: "busy", title: "Starting the language server" };
+      case "untrusted":
+        return { label: "Untrusted", tone: "warn", title: `${status.name} needs you to trust this folder` };
+      case "missing":
+        return { label: "No server", tone: "off", title: "No language server installed for this language" };
+      case "stopped":
+        return { label: "Stopped", tone: "warn", title: "The language server stopped" };
+      case "failed":
+        return { label: "Failed", tone: "warn", title: "The language server failed to start" };
+    }
+  };
+
+  const fileStatus = createMemo((): FileStatus | null => {
+    lspVersion();
+    const path = activePath();
+    const doc = path ? documents.get(path) : undefined;
+    if (!path || !doc) return null;
+    const family = familyFor(path);
+    return {
+      ...problems(),
+      server: family && languageServers ? serverLabel(languageServers.statusOf(family)) : null,
+      eol: doc.eol === "\r\n" ? "CRLF" : "LF",
+      indent: formatIndent(detectIndent(doc.file.text)),
+    };
+  });
+
   // Asked at most once per folder per session; "Not now" keeps language servers off until reopened.
   const [trustAsk, setTrustAsk] = createSignal<{ folder: string; serverName: string } | null>(null);
   const askedTrust = new Set<string>();
@@ -126,6 +183,8 @@ export function App() {
             })
           : null;
       setLanguageServers(languageServers);
+      setLspVersion((v) => v + 1);
+      languageServers?.onStatusChange(() => setLspVersion((v) => v + 1));
     }),
   );
   onCleanup(() => languageServers?.dispose());
@@ -461,6 +520,31 @@ export function App() {
     }
   }
 
+  // Shows the last count for this folder straight away, then recounts in the background.
+  async function refreshInsights() {
+    const ws = workspace();
+    if (!ws || !isTauri()) return;
+    setInsightsLoading(true);
+    setInsightsError(null);
+    try {
+      const data = await projectInsights();
+      if (workspace()?.root === ws.root) setInsights({ root: ws.root, data });
+    } catch (err) {
+      setInsightsError(isFsError(err) ? err.message : String(err));
+    } finally {
+      setInsightsLoading(false);
+    }
+  }
+  commands.register({
+    id: "insights.toggle",
+    title: "Project Insights",
+    run: () => {
+      const open = !insightsOpen();
+      setInsightsOpen(open);
+      if (open) void refreshInsights();
+    },
+  });
+
   commands.register({ id: "commandPalette.show", title: "Show All Commands", run: () => void setPaletteMode("commands") });
 
   // Every command except the palette itself, with its shortcut, for Ctrl+Shift+P.
@@ -558,7 +642,31 @@ export function App() {
   return (
     <WorkspaceContext.Provider value={workspaceApi}>
       <div class="app" classList={{ "app--restoring": !ready() }}>
-        <TitleBar menus={APP_MENU} titleFor={commandTitle} shortcutFor={shortcutLabel} onRun={(id) => commands.run(id)} />
+        <TitleBar
+          menus={APP_MENU}
+          titleFor={commandTitle}
+          shortcutFor={shortcutLabel}
+          onRun={(id) => commands.run(id)}
+          center={(() => {
+            const root = layout().root;
+            return root.kind === "pane" && root.tabs.length > 0 ? <TabBar pane={root} inTitleBar /> : undefined;
+          })()}
+          actions={
+            <button
+              class="titlebar__button"
+              classList={{ "titlebar__button--active": insightsOpen() }}
+              title={`Project Insights (${shortcutLabel("insights.toggle") ?? ""})`}
+              aria-label="Project Insights"
+              aria-pressed={insightsOpen()}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => commands.run("insights.toggle")}
+            >
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+                <path d="M2.5 13.5h11M4.5 11V7M8 11V3.5M11.5 11V8.5" />
+              </svg>
+            </button>
+          }
+        />
         <div class="app__body">
           <Sidebar
             open={sidebarOpen()}
@@ -613,6 +721,20 @@ export function App() {
           />
           )}
         </Show>
+        <Show when={insightsOpen()}>
+          <InsightsPanel
+            folder={workspace()?.name ?? null}
+            insights={insights()?.root === workspace()?.root ? (insights()?.data ?? null) : null}
+            loading={insightsLoading()}
+            error={insightsError()}
+            onRefresh={() => void refreshInsights()}
+            onClose={() => setInsightsOpen(false)}
+            onOpenFile={(rel) => {
+              const ws = workspace();
+              if (ws) void openPath(joinPath(ws.root, rel));
+            }}
+          />
+        </Show>
         <Show when={dialog()}>{(request) => <Dialog request={request()} />}</Show>
         <Show when={trustAsk()}>
           {(ask) => (
@@ -632,7 +754,7 @@ export function App() {
             />
           )}
         </Show>
-        <StatusBar language={language()} cursor={activePath() === null ? null : cursor()} message={message()} />
+        <StatusBar language={language()} cursor={activePath() === null ? null : cursor()} message={message()} file={fileStatus()} />
       </div>
     </WorkspaceContext.Provider>
   );

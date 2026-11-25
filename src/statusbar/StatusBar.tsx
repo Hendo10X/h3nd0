@@ -8,10 +8,19 @@ export interface StatusMessage {
   text: string;
 }
 
+export interface FileStatus {
+  errors: number;
+  warnings: number;
+  server: { label: string; tone: "ok" | "busy" | "warn" | "off"; title: string } | null;
+  eol: "LF" | "CRLF";
+  indent: string;
+}
+
 interface StatusBarProps {
   language: Language | null;
   cursor: CursorInfo | null;
   message: StatusMessage | null;
+  file: FileStatus | null;
 }
 
 export function StatusBar(props: StatusBarProps) {
@@ -34,18 +43,58 @@ export function StatusBar(props: StatusBarProps) {
           )}
         </Show>
       </div>
-      <Show when={props.cursor}>
-        {(cursor) => (
-          <div class="statusbar__group">
-            <Show when={cursor().selections > 1}>
-              <span class="statusbar__item">{cursor().selections} cursors</span>
-            </Show>
-            <span class="statusbar__item">
-              Ln {cursor().line}, Col {cursor().column}
+      <div class="statusbar__group">
+        <Show when={props.file}>
+          {(file) => (
+            <span
+              class="statusbar__item statusbar__problems"
+              classList={{ "statusbar__problems--errors": file().errors > 0, "statusbar__problems--warnings": file().errors === 0 && file().warnings > 0 }}
+              title={`${file().errors} error${file().errors === 1 ? "" : "s"}, ${file().warnings} warning${file().warnings === 1 ? "" : "s"} in this file`}
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <circle cx="8" cy="8" r="6" />
+                <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
+              </svg>
+              {file().errors}
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <path d="M8 2l6.5 11.5h-13zM8 6.5v3.5M8 11.8v.2" stroke-linejoin="round" />
+              </svg>
+              {file().warnings}
             </span>
-          </div>
-        )}
-      </Show>
+          )}
+        </Show>
+        <Show when={props.cursor}>
+          {(cursor) => (
+            <>
+              <Show when={cursor().selections > 1}>
+                <span class="statusbar__item">{cursor().selections} cursors</span>
+              </Show>
+              <span class="statusbar__item">
+                Ln {cursor().line}, Col {cursor().column}
+              </span>
+            </>
+          )}
+        </Show>
+        <Show when={props.file}>
+          {(file) => (
+            <>
+              <span class="statusbar__item" title="Indentation detected from the file">{file().indent}</span>
+              <span class="statusbar__item" title={file().eol === "CRLF" ? "Windows line endings (\\r\\n), kept when saving" : "Unix line endings (\\n), kept when saving"}>
+                {file().eol}
+              </span>
+              <span class="statusbar__item">UTF-8</span>
+              <Show when={file().server}>
+                {(server) => (
+                  <span class="statusbar__item statusbar__server" title={server().title}>
+                    <span class={`statusbar__server-dot statusbar__server-dot--${server().tone}`} />
+                    {server().label}
+                  </span>
+                )}
+              </Show>
+            </>
+          )}
+        </Show>
+      </div>
     </footer>
   );
 }

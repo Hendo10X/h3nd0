@@ -36,6 +36,14 @@ export interface Location {
 }
 
 type Status = (message: { tone: "info" | "error"; text: string }) => void;
+
+export type ServerStatus =
+  | { state: "starting" }
+  | { state: "running"; name: string }
+  | { state: "missing" }
+  | { state: "untrusted"; name: string }
+  | { state: "stopped" }
+  | { state: "failed" };
 type Untrusted = (serverName: string) => void;
 
 interface Session {
@@ -97,6 +105,8 @@ export class LanguageServers {
   // Latest text source per file, so files can be re-opened when a server starts later (e.g. after trusting).
   private readonly known = new Map<string, () => string>();
   private disposed = false;
+  private readonly statuses = new Map<ServerFamily, ServerStatus>();
+  private readonly statusListeners = new Set<() => void>();
 
   constructor(
     private readonly root: string,
@@ -106,6 +116,20 @@ export class LanguageServers {
 
   private inWorkspace(path: string): boolean {
     return path.toLowerCase().startsWith(this.root.toLowerCase());
+  }
+
+  statusOf(family: ServerFamily): ServerStatus | null {
+    return this.statuses.get(family) ?? null;
+  }
+
+  onStatusChange(listener: () => void): () => void {
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
+  }
+
+  private setStatus(family: ServerFamily, status: ServerStatus) {
+    this.statuses.set(family, status);
+    for (const listener of this.statusListeners) listener();
   }
 
   private session(family: ServerFamily): Promise<Session | null> {
@@ -120,6 +144,7 @@ export class LanguageServers {
   private async start(family: ServerFamily): Promise<Session | null> {
     let client: LspClient | undefined;
     let id = 0;
+    this.setStatus(family, { state: "starting" });
     try {
       const started = await lspStart(
         family,
@@ -127,16 +152,19 @@ export class LanguageServers {
         () => this.onExit(family, client),
       );
       if (started.status === "missing") {
+        this.setStatus(family, { state: "missing" });
         this.status({ tone: "info", text: INSTALL_HINTS[family] });
         return null;
       }
       if (started.status === "untrusted") {
+        this.setStatus(family, { state: "untrusted", name: started.name });
         this.sessions.delete(family);
         this.untrusted(started.name);
         return null;
       }
       id = started.id;
       client = new LspClient((message) => void lspSend(id, message));
+      const name = started.name;
       client.on("textDocument/publishDiagnostics", (params) => {
         const { uri, diagnostics } = params as { uri: string; diagnostics: LspDiagnostic[] };
         this.setDiagnostics(uriToPath(uri), diagnostics);
@@ -164,6 +192,7 @@ export class LanguageServers {
         resultIds: new Map(),
         pullTickets: new Map(),
       };
+      this.setStatus(family, { state: "running", name });
       client.onRequest("workspace/diagnostic/refresh", () => {
         for (const path of session.open.keys()) void this.pull(session, path);
         return null;
@@ -171,6 +200,7 @@ export class LanguageServers {
       return session;
     } catch (err) {
       if (id) void lspStop(id);
+      this.setStatus(family, { state: "failed" });
       this.status({ tone: "error", text: `${family} language server failed to start: ${err instanceof Error ? err.message : String(err)}` });
       return null;
     }
@@ -179,6 +209,7 @@ export class LanguageServers {
   private onExit(family: ServerFamily, client: LspClient | undefined) {
     client?.close();
     this.sessions.delete(family);
+    if (!this.disposed) this.setStatus(family, { state: "stopped" });
     for (const path of [...this.diagnostics.keys()]) {
       if (familyFor(path) === family) this.setDiagnostics(path, []);
     }

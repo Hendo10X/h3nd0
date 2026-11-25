@@ -28,6 +28,7 @@ export const DEFAULT_KEYBINDINGS: readonly Keybinding[] = [
   { key: "Mod+Backslash", command: "pane.splitRight" },
   { key: "Mod+K Mod+Backslash", command: "pane.splitDown" },
   { key: "Mod+Backquote", command: "terminal.toggle" },
+  { key: "Mod+Alt+I", command: "insights.toggle" },
 ];
 
 const MODIFIER_CODES = new Set([

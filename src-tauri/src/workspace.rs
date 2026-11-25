@@ -248,6 +248,12 @@ pub async fn list_files(state: State<'_, AppState>) -> Result<FileList, FsError>
     blocking(move || search::list_files(&root, search::MAX_LISTED_FILES)).await
 }
 
+#[tauri::command]
+pub async fn project_insights(state: State<'_, AppState>) -> Result<crate::insights::ProjectInsights, FsError> {
+    let root = lock(&state.access).root()?;
+    blocking(move || crate::insights::collect(&root)).await
+}
+
 // Keep in sync with SearchEvent in src/core/search.ts.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]

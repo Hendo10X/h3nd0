@@ -84,6 +84,23 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* In the title bar: no strip of its own, and it shrinks (scrolling) before the drag area does. */
+.tabbar--titlebar {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 220px);
+  align-self: stretch;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0;
+  background: none;
+  border-bottom: 0;
+}
+
+.tabbar--titlebar .tab--active::after {
+  bottom: -5px;
+}
+
 .tab {
   position: relative;
   display: inline-flex;

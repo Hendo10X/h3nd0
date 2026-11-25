@@ -33,3 +33,41 @@
   height: 6px;
   border-radius: 50%;
 }
+
+.statusbar__problems {
+  gap: 4px;
+}
+
+.statusbar__problems svg {
+  margin-left: 2px;
+}
+
+.statusbar__problems--errors {
+  color: var(--destructive);
+}
+
+.statusbar__problems--warnings {
+  color: var(--needs-approval);
+}
+
+.statusbar__server-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.statusbar__server-dot--ok {
+  background: var(--agent-done);
+}
+
+.statusbar__server-dot--busy {
+  background: var(--primary-accent);
+}
+
+.statusbar__server-dot--warn {
+  background: var(--needs-approval);
+}
+
+.statusbar__server-dot--off {
+  background: var(--lang-other);
+}

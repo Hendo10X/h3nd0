@@ -69,8 +69,6 @@ function PaneView(props: { pane: Pane }) {
   const ws = useWorkspace();
   let section!: HTMLElement;
   const focused = () => ws.layout().focused === props.pane.id;
-  // A single pane shows its tabs in the title bar; split panes each keep their own bar.
-  const showTabs = () => props.pane.tabs.length > 0 && ws.layout().root.kind === "split";
 
   createEffect(() => {
     if (focused() && props.pane.active === null) section.focus();
@@ -80,13 +78,10 @@ function PaneView(props: { pane: Pane }) {
     <section
       ref={section}
       class="pane"
-      classList={{ "pane--focused": focused() }}
+      classList={{ "pane--focused": focused(), "pane--split": ws.layout().root.kind === "split" }}
       tabIndex={-1}
       onFocusIn={() => ws.focusPane(props.pane.id)}
     >
-      <Show when={showTabs()}>
-        <TabBar pane={props.pane} />
-      </Show>
       <Show when={props.pane.active} fallback={!ws.ready() ? null : ws.layout().root.kind === "pane" && !ws.hasWorkspace() ? <Welcome /> : <EmptyPane />}>
         {(path) => (
           <Editor
@@ -102,10 +97,17 @@ function PaneView(props: { pane: Pane }) {
   );
 }
 
-export function TabBar(props: { pane: Pane; inTitleBar?: boolean }) {
+// paneNumber is set when the layout is split: the pill changes shape and the count names the pane.
+export function TabBar(props: { pane: Pane; inTitleBar?: boolean; paneNumber?: number }) {
   const ws = useWorkspace();
+  const split = () => props.paneNumber !== undefined;
+  const countLabel = () => {
+    const n = props.pane.tabs.length;
+    const tabs = `${n} tab${n === 1 ? "" : "s"}`;
+    return split() ? `Pane ${props.paneNumber}, ${tabs}` : tabs;
+  };
   return (
-    <div class="tabbar" classList={{ "tabbar--titlebar": props.inTitleBar === true }} role="tablist">
+    <div class="tabbar" classList={{ "tabbar--titlebar": props.inTitleBar === true, "tabbar--split": split() }} role="tablist">
       <For each={props.pane.tabs}>
         {(path) => {
           const active = () => props.pane.active === path;
@@ -138,6 +140,11 @@ export function TabBar(props: { pane: Pane; inTitleBar?: boolean }) {
           );
         }}
       </For>
+      <Show when={props.inTitleBar}>
+        <span class="tabbar__count" title={countLabel()} aria-label={countLabel()}>
+          {split() ? `${props.paneNumber} · ${props.pane.tabs.length}` : props.pane.tabs.length}
+        </span>
+      </Show>
     </div>
   );
 }

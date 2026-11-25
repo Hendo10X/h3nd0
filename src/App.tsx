@@ -648,24 +648,12 @@ export function App() {
           shortcutFor={shortcutLabel}
           onRun={(id) => commands.run(id)}
           center={(() => {
-            const root = layout().root;
-            return root.kind === "pane" && root.tabs.length > 0 ? <TabBar pane={root} inTitleBar /> : undefined;
+            // Tabs always sit in the title bar; with splits they belong to the focused pane.
+            const all = L.panes(layout().root);
+            const pane = L.focusedPane(layout());
+            if (pane.tabs.length === 0) return undefined;
+            return all.length > 1 ? <TabBar pane={pane} inTitleBar paneNumber={all.indexOf(pane) + 1} /> : <TabBar pane={pane} inTitleBar />;
           })()}
-          actions={
-            <button
-              class="titlebar__button"
-              classList={{ "titlebar__button--active": insightsOpen() }}
-              title={`Project Insights (${shortcutLabel("insights.toggle") ?? ""})`}
-              aria-label="Project Insights"
-              aria-pressed={insightsOpen()}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => commands.run("insights.toggle")}
-            >
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
-                <path d="M2.5 13.5h11M4.5 11V7M8 11V3.5M11.5 11V8.5" />
-              </svg>
-            </button>
-          }
         />
         <div class="app__body">
           <Sidebar
@@ -727,12 +715,7 @@ export function App() {
             insights={insights()?.root === workspace()?.root ? (insights()?.data ?? null) : null}
             loading={insightsLoading()}
             error={insightsError()}
-            onRefresh={() => void refreshInsights()}
             onClose={() => setInsightsOpen(false)}
-            onOpenFile={(rel) => {
-              const ws = workspace();
-              if (ws) void openPath(joinPath(ws.root, rel));
-            }}
           />
         </Show>
         <Show when={dialog()}>{(request) => <Dialog request={request()} />}</Show>
@@ -754,7 +737,15 @@ export function App() {
             />
           )}
         </Show>
-        <StatusBar language={language()} cursor={activePath() === null ? null : cursor()} message={message()} file={fileStatus()} />
+        <StatusBar
+          language={language()}
+          cursor={activePath() === null ? null : cursor()}
+          message={message()}
+          file={fileStatus()}
+          insightsOpen={insightsOpen()}
+          insightsHint={shortcutLabel("insights.toggle")}
+          onToggleInsights={() => commands.run("insights.toggle")}
+        />
       </div>
     </WorkspaceContext.Provider>
   );

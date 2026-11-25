@@ -21,6 +21,9 @@ interface StatusBarProps {
   cursor: CursorInfo | null;
   message: StatusMessage | null;
   file: FileStatus | null;
+  insightsOpen: boolean;
+  insightsHint: string | null;
+  onToggleInsights: () => void;
 }
 
 export function StatusBar(props: StatusBarProps) {
@@ -94,6 +97,19 @@ export function StatusBar(props: StatusBarProps) {
             </>
           )}
         </Show>
+        <button
+          class="statusbar__button"
+          classList={{ "statusbar__button--active": props.insightsOpen }}
+          title={`Project Insights${props.insightsHint ? ` (${props.insightsHint})` : ""}`}
+          aria-label="Project Insights"
+          aria-pressed={props.insightsOpen}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => props.onToggleInsights()}
+        >
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M2.5 13.5h11M4.5 11V7M8 11V3.5M11.5 11V8.5" />
+          </svg>
+        </button>
       </div>
     </footer>
   );

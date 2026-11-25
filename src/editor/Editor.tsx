@@ -12,7 +12,8 @@ import {
   rectangularSelection,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
+import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
+import { detectIndent } from "./indent";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { createFindPanel, openFind } from "./findPanel";
 import type { Documents } from "../workspace/documents";
@@ -89,7 +90,10 @@ const languageSlot = new Compartment();
 
 function createState(file: TextFile): EditorState {
   const lsp = file.sizeBytes > LARGE_FILE_BYTES ? [] : lspExtension(file.path);
-  return EditorState.create({ doc: file.text, extensions: [coreExtensions, languageSlot.of([]), lsp] });
+  // Tab inserts the file's own indentation (tabs or its space width), not a fixed default.
+  const indent = detectIndent(file.text);
+  const unit = indent.kind === "tabs" ? "\t" : " ".repeat(indent.size);
+  return EditorState.create({ doc: file.text, extensions: [coreExtensions, languageSlot.of([]), indentUnit.of(unit), lsp] });
 }
 
 function cursorInfo(state: EditorState): CursorInfo {

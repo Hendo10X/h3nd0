@@ -71,3 +71,23 @@
 .statusbar__server-dot--off {
   background: var(--lang-other);
 }
+
+.statusbar__button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 18px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: default;
+}
+
+.statusbar__button:hover,
+.statusbar__button--active {
+  background: var(--muted);
+  color: var(--foreground);
+}

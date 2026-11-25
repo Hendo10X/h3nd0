@@ -36,6 +36,7 @@ export interface Location {
 }
 
 type Status = (message: { tone: "info" | "error"; text: string }) => void;
+type Untrusted = (serverName: string) => void;
 
 interface Session {
   client: LspClient;
@@ -93,11 +94,14 @@ export class LanguageServers {
   private readonly diagnostics = new Map<string, LspDiagnostic[]>();
   private readonly diagnosticListeners = new Map<string, Set<(diagnostics: LspDiagnostic[]) => void>>();
   private readonly pendingText = new Map<string, { read: () => string; timer: ReturnType<typeof setTimeout> }>();
+  // Latest text source per file, so files can be re-opened when a server starts later (e.g. after trusting).
+  private readonly known = new Map<string, () => string>();
   private disposed = false;
 
   constructor(
     private readonly root: string,
     private readonly status: Status,
+    private readonly untrusted: Untrusted,
   ) {}
 
   private inWorkspace(path: string): boolean {
@@ -122,8 +126,13 @@ export class LanguageServers {
         (message) => client?.handle(message as Parameters<LspClient["handle"]>[0]),
         () => this.onExit(family, client),
       );
-      if (!started) {
+      if (started.status === "missing") {
         this.status({ tone: "info", text: INSTALL_HINTS[family] });
+        return null;
+      }
+      if (started.status === "untrusted") {
+        this.sessions.delete(family);
+        this.untrusted(started.name);
         return null;
       }
       id = started.id;
@@ -220,6 +229,7 @@ export class LanguageServers {
   }
 
   async open(path: string, text: string): Promise<void> {
+    if (!this.known.has(path)) this.known.set(path, () => text);
     const session = await this.ready(path);
     if (!session || session.open.has(path)) return;
     session.open.set(path, 1);
@@ -231,6 +241,7 @@ export class LanguageServers {
 
   // Debounced: typing sends at most one full-text update per pause, not one per keystroke.
   update(path: string, read: () => string): void {
+    this.known.set(path, read);
     const previous = this.pendingText.get(path);
     if (previous) clearTimeout(previous.timer);
     const timer = setTimeout(() => void this.flush(path), CHANGE_DEBOUNCE_MS);
@@ -260,6 +271,7 @@ export class LanguageServers {
     const pending = this.pendingText.get(path);
     if (pending) clearTimeout(pending.timer);
     this.pendingText.delete(path);
+    this.known.delete(path);
     const session = await this.ready(path);
     if (!session?.open.has(path)) return;
     session.open.delete(path);
@@ -305,6 +317,11 @@ export class LanguageServers {
     return "targetUri" in first
       ? { path: uriToPath(first.targetUri), range: first.targetSelectionRange }
       : { path: uriToPath(first.uri), range: first.range };
+  }
+
+  // After the folder is trusted: start servers again and re-open every file we know about.
+  retry(): void {
+    for (const [path, read] of this.known) void this.open(path, read());
   }
 
   dispose(): void {

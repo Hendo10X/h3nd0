@@ -3,6 +3,7 @@ mod fs;
 mod lsp;
 mod search;
 mod terminal;
+mod trust;
 mod workspace;
 
 #[cfg(test)]
@@ -12,6 +13,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(workspace::AppState::default())
+        .setup(|app| {
+            use tauri::Manager;
+            let dir = app.path().app_config_dir()?;
+            app.state::<workspace::AppState>().load_trust(dir.join("trusted-folders.json"));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             workspace::pick_workspace,
             workspace::pick_file,
@@ -27,6 +34,7 @@ pub fn run() {
             workspace::lsp_start,
             workspace::lsp_send,
             workspace::lsp_stop,
+            workspace::trust_workspace,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start h3nd0");

@@ -10,6 +10,8 @@ import { QuickOpen, type QuickOpenItem } from "./search/QuickOpen";
 import { TitleBar } from "./titlebar/TitleBar";
 import { TerminalDock } from "./terminal/TerminalDock";
 import { LanguageServers } from "./lsp/servers";
+import { trustWorkspace } from "./core/lsp";
+import { TrustPrompt } from "./workspace/TrustPrompt";
 import { setGotoDefinition, setLanguageServers } from "./lsp/extension";
 import { APP_MENU, shortcutFor } from "./titlebar/menu";
 import { Workspace } from "./workspace/Workspace";
@@ -62,10 +64,21 @@ export function App() {
   }
 
   let languageServers: LanguageServers | null = null;
+  // Asked at most once per folder per session; "Not now" keeps language servers off until reopened.
+  const [trustAsk, setTrustAsk] = createSignal<{ folder: string; serverName: string } | null>(null);
+  const askedTrust = new Set<string>();
   createEffect(
     on(workspace, (ws) => {
       languageServers?.dispose();
-      languageServers = ws && isTauri() ? new LanguageServers(ws.root, setMessage) : null;
+      setTrustAsk(null);
+      languageServers =
+        ws && isTauri()
+          ? new LanguageServers(ws.root, setMessage, (serverName) => {
+              if (askedTrust.has(ws.root)) return;
+              askedTrust.add(ws.root);
+              setTrustAsk({ folder: ws.name, serverName });
+            })
+          : null;
       setLanguageServers(languageServers);
     }),
   );
@@ -324,6 +337,24 @@ export function App() {
             onPick={(item) => void openPath(item.path)}
             onClose={() => setQuickOpenVisible(false)}
           />
+        </Show>
+        <Show when={trustAsk()}>
+          {(ask) => (
+            <TrustPrompt
+              folder={ask().folder}
+              serverName={ask().serverName}
+              onDismiss={() => setTrustAsk(null)}
+              onTrust={async () => {
+                setTrustAsk(null);
+                try {
+                  await trustWorkspace();
+                  languageServers?.retry();
+                } catch (err) {
+                  showError(isFsError(err) ? err.message : String(err));
+                }
+              }}
+            />
+          )}
         </Show>
         <StatusBar language={language()} cursor={activePath() === null ? null : cursor()} message={message()} />
       </div>

@@ -3,6 +3,7 @@ use crate::fs::{self, DirEntry, FsError, TextFile};
 use crate::lsp::{self, LspServers};
 use crate::search::{self, FileList, FileMatches, SearchQuery, SearchSummary};
 use crate::terminal::{self, Terminals};
+use crate::trust::TrustStore;
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{DebounceEventResult, Debouncer, new_debouncer};
 use serde::Serialize;
@@ -24,6 +25,13 @@ pub struct AppState {
     search_generation: Arc<AtomicU64>,
     terminals: Arc<Terminals>,
     lsp: Arc<LspServers>,
+    trust: Arc<Mutex<TrustStore>>,
+}
+
+impl AppState {
+    pub fn load_trust(&self, file: PathBuf) {
+        *lock(&self.trust) = TrustStore::load(file);
+    }
 }
 
 #[derive(Serialize)]
@@ -177,12 +185,13 @@ pub fn terminal_kill(id: u32, state: State<'_, AppState>) {
     state.terminals.kill(id);
 }
 
+// Keep in sync with LspStart in src/core/lsp.ts.
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LspStarted {
-    id: u32,
-    name: &'static str,
-    root: String,
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum LspStart {
+    Started { id: u32, name: &'static str, root: String },
+    Missing,
+    Untrusted { name: &'static str },
 }
 
 // Messages pass through as JSON text: Json(..) hands the server's bytes to JS without re-encoding them.
@@ -192,11 +201,16 @@ pub async fn lsp_start(
     on_message: Channel<InvokeResponseBody>,
     on_exit: Channel<()>,
     state: State<'_, AppState>,
-) -> Result<Option<LspStarted>, FsError> {
+) -> Result<LspStart, FsError> {
     let root = lock(&state.access).root()?;
     let servers = Arc::clone(&state.lsp);
+    let trust = Arc::clone(&state.trust);
     blocking(move || {
-        let Some(spec) = lsp::find_server(&family, &root) else { return Ok(None) };
+        let Some(spec) = lsp::find_server(&family, &root) else { return Ok(LspStart::Missing) };
+        // Enforced here, not in JS: a binary shipped inside the project only runs once you trust it.
+        if spec.program.starts_with(&root) && !lock(&trust).is_trusted(&root) {
+            return Ok(LspStart::Untrusted { name: spec.name });
+        }
         let id = servers.spawn(
             &spec,
             &root,
@@ -207,9 +221,16 @@ pub async fn lsp_start(
                 let _ = on_exit.send(());
             },
         )?;
-        Ok(Some(LspStarted { id, name: spec.name, root: root.to_string_lossy().into_owned() }))
+        Ok(LspStart::Started { id, name: spec.name, root: root.to_string_lossy().into_owned() })
     })
     .await?
+}
+
+#[tauri::command]
+pub async fn trust_workspace(state: State<'_, AppState>) -> Result<(), FsError> {
+    let root = lock(&state.access).root()?;
+    let trust = Arc::clone(&state.trust);
+    blocking(move || lock(&trust).trust(root)).await?
 }
 
 #[tauri::command]

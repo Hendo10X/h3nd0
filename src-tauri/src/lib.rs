@@ -1,5 +1,6 @@
 mod access;
 mod fs;
+mod lsp;
 mod search;
 mod terminal;
 mod workspace;
@@ -23,6 +24,9 @@ pub fn run() {
             workspace::terminal_write,
             workspace::terminal_resize,
             workspace::terminal_kill,
+            workspace::lsp_start,
+            workspace::lsp_send,
+            workspace::lsp_stop,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start h3nd0");

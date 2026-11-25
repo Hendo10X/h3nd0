@@ -46,6 +46,8 @@ pub enum FsError {
     NoWorkspace,
     #[error("The terminal has closed")]
     TerminalClosed,
+    #[error("The language server has stopped")]
+    ServerStopped,
     #[error("I/O error: {0}")]
     Io(String),
 }
@@ -65,6 +67,7 @@ impl FsError {
             Self::InvalidPattern(_) => "invalidPattern",
             Self::NoWorkspace => "noWorkspace",
             Self::TerminalClosed => "terminalClosed",
+            Self::ServerStopped => "serverStopped",
             Self::Io(_) => "io",
         }
     }

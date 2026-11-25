@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { redo, selectAll, undo } from "@codemirror/commands";
@@ -9,6 +9,8 @@ import { Sidebar, type SidebarView } from "./sidebar/Sidebar";
 import { QuickOpen, type QuickOpenItem } from "./search/QuickOpen";
 import { TitleBar } from "./titlebar/TitleBar";
 import { TerminalDock } from "./terminal/TerminalDock";
+import { LanguageServers } from "./lsp/servers";
+import { setGotoDefinition, setLanguageServers } from "./lsp/extension";
 import { APP_MENU, shortcutFor } from "./titlebar/menu";
 import { Workspace } from "./workspace/Workspace";
 import { WorkspaceContext, type WorkspaceApi } from "./workspace/context";
@@ -59,9 +61,20 @@ export function App() {
     setMessage(null);
   }
 
+  let languageServers: LanguageServers | null = null;
+  createEffect(
+    on(workspace, (ws) => {
+      languageServers?.dispose();
+      languageServers = ws && isTauri() ? new LanguageServers(ws.root, setMessage) : null;
+      setLanguageServers(languageServers);
+    }),
+  );
+  onCleanup(() => languageServers?.dispose());
+
   function closeTab(paneId: string, path: string) {
     setLayout((l) => L.closeTab(l, paneId, path));
     documents.remove(path);
+    void languageServers?.close(path);
   }
 
   async function openFileDialog() {
@@ -93,6 +106,7 @@ export function App() {
     const opened = await openPath(target.path);
     if (opened !== null) setReveal({ ...target, path: opened });
   }
+  setGotoDefinition((target) => void revealTarget(target));
 
   // Shows the last listing at once, then refreshes it in the background.
   async function showQuickOpen() {

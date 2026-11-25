@@ -1,5 +1,6 @@
 use crate::access::{Access, canonical};
 use crate::fs::{self, DirEntry, FsError, TextFile};
+use crate::lsp::{self, LspServers};
 use crate::search::{self, FileList, FileMatches, SearchQuery, SearchSummary};
 use crate::terminal::{self, Terminals};
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
@@ -22,6 +23,7 @@ pub struct AppState {
     watcher: Mutex<Option<Debouncer<RecommendedWatcher>>>,
     search_generation: Arc<AtomicU64>,
     terminals: Arc<Terminals>,
+    lsp: Arc<LspServers>,
 }
 
 #[derive(Serialize)]
@@ -173,6 +175,51 @@ pub fn terminal_resize(id: u32, cols: u16, rows: u16, state: State<'_, AppState>
 #[tauri::command]
 pub fn terminal_kill(id: u32, state: State<'_, AppState>) {
     state.terminals.kill(id);
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LspStarted {
+    id: u32,
+    name: &'static str,
+    root: String,
+}
+
+// Messages pass through as JSON text: Json(..) hands the server's bytes to JS without re-encoding them.
+#[tauri::command]
+pub async fn lsp_start(
+    family: String,
+    on_message: Channel<InvokeResponseBody>,
+    on_exit: Channel<()>,
+    state: State<'_, AppState>,
+) -> Result<Option<LspStarted>, FsError> {
+    let root = lock(&state.access).root()?;
+    let servers = Arc::clone(&state.lsp);
+    blocking(move || {
+        let Some(spec) = lsp::find_server(&family, &root) else { return Ok(None) };
+        let id = servers.spawn(
+            &spec,
+            &root,
+            move |message| {
+                let _ = on_message.send(InvokeResponseBody::Json(message));
+            },
+            move || {
+                let _ = on_exit.send(());
+            },
+        )?;
+        Ok(Some(LspStarted { id, name: spec.name, root: root.to_string_lossy().into_owned() }))
+    })
+    .await?
+}
+
+#[tauri::command]
+pub fn lsp_send(id: u32, message: String, state: State<'_, AppState>) -> Result<(), FsError> {
+    state.lsp.send(id, &message)
+}
+
+#[tauri::command]
+pub fn lsp_stop(id: u32, state: State<'_, AppState>) {
+    state.lsp.stop(id);
 }
 
 fn watch(app: AppHandle, root: &Path) -> Result<Debouncer<RecommendedWatcher>, FsError> {

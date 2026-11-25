@@ -14,7 +14,9 @@ import {
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
 import type { Documents } from "../workspace/documents";
-import { languageForPath, syntaxFor } from "./languages";
+import type { TextFile } from "../core/fs";
+import { lspExtension } from "../lsp/extension";
+import { LARGE_FILE_BYTES, languageForPath, syntaxFor } from "./languages";
 import { h3nd0Theme } from "./theme";
 
 // line is 1-based; columns are UTF-16 offsets within the line.
@@ -67,8 +69,9 @@ export function activeEditor(): EditorView | null {
 // Shared by every state: states outlive views and may be shown in another pane.
 const languageSlot = new Compartment();
 
-function createState(text: string): EditorState {
-  return EditorState.create({ doc: text, extensions: [coreExtensions, languageSlot.of([])] });
+function createState(file: TextFile): EditorState {
+  const lsp = file.sizeBytes > LARGE_FILE_BYTES ? [] : lspExtension(file.path);
+  return EditorState.create({ doc: file.text, extensions: [coreExtensions, languageSlot.of([]), lsp] });
 }
 
 function cursorInfo(state: EditorState): CursorInfo {
@@ -111,7 +114,7 @@ export function Editor(props: EditorProps) {
     const doc = props.documents.get(path);
     if (!doc) return;
     const isNew = doc.state === null;
-    view.setState(doc.state ?? createState(doc.file.text));
+    view.setState(doc.state ?? createState(doc.file));
     shownPath = path;
     if (isNew) {
       props.documents.saveState(path, view.state);

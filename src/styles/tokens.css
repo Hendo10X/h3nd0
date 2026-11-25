@@ -19,7 +19,26 @@
   --lang-javascript: #f59e0b;
   --lang-python: #8b5cf6;
   --lang-go: #06b6d4;
+  --lang-rust: #e2703a;
+  --lang-json: #eab308;
+  --lang-css: #6c8cff;
+  --lang-html: #f97316;
+  --lang-markdown: #94a3b8;
+  --lang-yaml: #f43f5e;
   --lang-other: #64748b;
+
+  --syntax-text: #e6e6e6;
+  --syntax-keyword: #c4a7ff;
+  --syntax-function: #7cb7ff;
+  --syntax-type: #5fd4d0;
+  --syntax-string: #9ad8a5;
+  --syntax-number: #f5b47a;
+  --syntax-property: #e8d0a9;
+  --syntax-tag: #ff8f8f;
+  --syntax-special: #f0a7c8;
+  --syntax-operator: #8fb8d6;
+  --syntax-punctuation: #8a8f98;
+  --syntax-comment: #6b7280;
 
   --agent-working: #f97316;
   --agent-done: #10b981;

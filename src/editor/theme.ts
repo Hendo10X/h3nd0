@@ -47,19 +47,28 @@ const chrome = EditorView.theme(
   { dark: true },
 );
 
+// Colours live in tokens.css (--syntax-*), so a theme switch only swaps variables.
 // TODO: replace with VS Code theme import (Beta).
 const syntax = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword], color: "#c8c8c8", fontWeight: "500" },
-  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: "#6b6b6b", fontStyle: "italic" },
-  { tag: [t.string, t.special(t.string), t.regexp], color: "#a7d7a0" },
-  { tag: [t.number, t.bool, t.null, t.atom], color: "#e9b37a" },
-  { tag: [t.typeName, t.className, t.namespace], color: "#8cc4ff" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "#fafafa" },
-  { tag: [t.definition(t.variableName), t.definition(t.propertyName)], color: "#ededed" },
-  { tag: [t.propertyName, t.attributeName], color: "#d0d0d0" },
-  { tag: [t.variableName, t.self], color: "#e4e4e4" },
-  { tag: [t.operator, t.punctuation, t.separator, t.bracket], color: "#8a8a8a" },
-  { tag: [t.tagName], color: "#8cc4ff" },
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword, t.modifier], color: "var(--syntax-keyword)" },
+  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: "var(--syntax-comment)", fontStyle: "italic" },
+  { tag: [t.string, t.special(t.string), t.attributeValue, t.character], color: "var(--syntax-string)" },
+  { tag: [t.regexp, t.escape, t.meta, t.annotation, t.macroName, t.processingInstruction], color: "var(--syntax-special)" },
+  { tag: [t.number, t.integer, t.float, t.bool, t.null, t.atom, t.unit, t.constant(t.variableName), t.color], color: "var(--syntax-number)" },
+  { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName), t.special(t.variableName)], color: "var(--syntax-type)" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.function(t.definition(t.variableName))], color: "var(--syntax-function)" },
+  { tag: [t.propertyName, t.attributeName, t.labelName], color: "var(--syntax-property)" },
+  { tag: [t.self, t.tagName, t.angleBracket], color: "var(--syntax-tag)" },
+  { tag: [t.variableName, t.definition(t.variableName), t.definition(t.propertyName), t.local(t.variableName)], color: "var(--syntax-text)" },
+  { tag: [t.operator, t.derefOperator, t.arithmeticOperator, t.logicOperator, t.compareOperator, t.updateOperator, t.typeOperator], color: "var(--syntax-operator)" },
+  { tag: [t.punctuation, t.separator, t.bracket, t.paren, t.squareBracket, t.brace], color: "var(--syntax-punctuation)" },
+  { tag: t.heading, color: "var(--syntax-function)", fontWeight: "600" },
+  { tag: t.strong, fontWeight: "600" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.strikethrough, textDecoration: "line-through" },
+  { tag: [t.link, t.url], color: "var(--syntax-type)", textDecoration: "underline" },
+  { tag: t.quote, color: "var(--syntax-comment)", fontStyle: "italic" },
+  { tag: t.monospace, color: "var(--syntax-string)" },
   { tag: t.invalid, color: "var(--destructive)" },
 ]);
 

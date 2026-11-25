@@ -75,3 +75,15 @@ export const TrashIcon = () => (
     <path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.8 9h6.4l.8-9" />
   </Icon>
 );
+
+export const PinIcon = () => (
+  <Icon color="var(--syntax-number)">
+    <path d="M9.5 2.5l4 4-2.5 1-2.5 2.5.5 3-1 1-6-6 1-1 3 .5L8.5 5zM5 11l-2.5 2.5" />
+  </Icon>
+);
+
+export const CloseMenuIcon = () => (
+  <Icon color="var(--muted-foreground)">
+    <path d="M4 4l8 8M12 4l-8 8" />
+  </Icon>
+);

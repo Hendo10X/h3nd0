@@ -21,6 +21,7 @@ export const DEFAULT_KEYBINDINGS: readonly Keybinding[] = [
   { key: "Mod+Shift+E", command: "sidebar.showFiles" },
   { key: "Mod+Shift+F", command: "search.show" },
   { key: "Mod+W", command: "tab.close" },
+  { key: "Mod+K Shift+Enter", command: "tab.pin" },
   { key: "Ctrl+Tab", command: "tab.next" },
   { key: "Ctrl+PageDown", command: "tab.next" },
   { key: "Ctrl+Shift+Tab", command: "tab.previous" },

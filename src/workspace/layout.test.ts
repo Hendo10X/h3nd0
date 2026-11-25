@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as L from "./layout";
 import {
   closePane,
   closeTab,
@@ -125,5 +126,41 @@ describe("setRatio", () => {
   it("returns the same object when nothing changes", () => {
     const layout = createLayout("p1");
     expect(setRatio(layout, "missing", 0.5)).toBe(layout);
+  });
+});
+
+describe("pinning", () => {
+  const open = (paths: string[]) => paths.reduce((l, p) => L.openPath(l, p), L.createLayout("p1"));
+
+  it("moves a pinned tab to the front and keeps pin order", () => {
+    let l = open(["a", "b", "c"]);
+    l = L.togglePin(l, "p1", "c");
+    l = L.togglePin(l, "p1", "b");
+    expect(L.focusedPane(l).tabs).toEqual(["c", "b", "a"]);
+    expect(L.focusedPane(l).pinned).toEqual(["c", "b"]);
+  });
+
+  it("unpinning puts the tab just after the remaining pinned ones", () => {
+    let l = open(["a", "b", "c"]);
+    l = L.togglePin(l, "p1", "b");
+    l = L.togglePin(l, "p1", "c");
+    l = L.togglePin(l, "p1", "b");
+    expect(L.focusedPane(l).tabs).toEqual(["c", "b", "a"]);
+    expect(L.focusedPane(l).pinned).toEqual(["c"]);
+  });
+
+  it("never opens new tabs inside the pinned group", () => {
+    let l = open(["a", "b"]);
+    l = L.togglePin(l, "p1", "b");
+    l = L.activateTab(l, "p1", "b");
+    l = L.openPath(l, "new");
+    expect(L.focusedPane(l).tabs).toEqual(["b", "new", "a"]);
+  });
+
+  it("closing a pinned tab forgets the pin", () => {
+    let l = open(["a", "b"]);
+    l = L.togglePin(l, "p1", "a");
+    l = L.closeTab(l, "p1", "a");
+    expect(L.focusedPane(l).pinned).toEqual([]);
   });
 });

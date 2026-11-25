@@ -9,6 +9,7 @@ export interface RecentFile {
 export interface UiState {
   lastFolder: string | null;
   openFiles: string[];
+  pinnedFiles: string[];
   activeFile: string | null;
   recentFiles: RecentFile[];
   sidebarOpen: boolean;
@@ -21,6 +22,7 @@ export const MAX_RECENT_FILES = 10;
 export const DEFAULT_UI_STATE: UiState = {
   lastFolder: null,
   openFiles: [],
+  pinnedFiles: [],
   activeFile: null,
   recentFiles: [],
   sidebarOpen: true,
@@ -45,6 +47,7 @@ export function parseUiState(text: string | null): UiState {
   return {
     lastFolder: isString(raw.lastFolder) ? raw.lastFolder : d.lastFolder,
     openFiles: Array.isArray(raw.openFiles) ? raw.openFiles.filter(isString) : [],
+    pinnedFiles: Array.isArray(raw.pinnedFiles) ? raw.pinnedFiles.filter(isString) : [],
     activeFile: isString(raw.activeFile) ? raw.activeFile : null,
     recentFiles: recent.slice(0, MAX_RECENT_FILES),
     sidebarOpen: typeof raw.sidebarOpen === "boolean" ? raw.sidebarOpen : d.sidebarOpen,

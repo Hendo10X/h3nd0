@@ -63,7 +63,7 @@ export const APP_MENU: readonly Menu[] = [
   },
   {
     label: "Window",
-    entries: [cmd("window.minimize"), cmd("window.toggleMaximize"), separator, cmd("tab.next"), cmd("tab.previous")],
+    entries: [cmd("window.minimize"), cmd("window.toggleMaximize"), separator, cmd("tab.next"), cmd("tab.previous"), cmd("tab.pin")],
   },
   {
     label: "Help",

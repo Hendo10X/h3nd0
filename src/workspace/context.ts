@@ -11,6 +11,7 @@ export interface WorkspaceApi {
   focusPane(paneId: string): void;
   activateTab(paneId: string, path: string): void;
   closeTab(paneId: string, path: string): void;
+  togglePin(paneId: string, path: string): void;
   setRatio(splitId: string, ratio: number): void;
   reportCursor(cursor: CursorInfo): void;
   hasWorkspace: Accessor<boolean>;

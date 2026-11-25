@@ -1,10 +1,13 @@
-import { For, Match, Show, Switch, createEffect } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createSignal } from "solid-js";
 import { Editor } from "../editor/Editor";
 import { FileIcon, FolderIcon } from "../ui/icons";
 import { PixelWordmark } from "../ui/PixelWordmark";
 import { basename, isMac } from "../core/platform";
 import { useWorkspace } from "./context";
-import type { LayoutNode, Pane, Split } from "./layout";
+import { isPinned, type LayoutNode, type Pane, type Split } from "./layout";
+import { paneColor } from "./paneColors";
+import { ContextMenu, type MenuItem } from "../ui/ContextMenu";
+import { CloseMenuIcon, CopyPathIcon, PinIcon } from "../ui/menuIcons";
 import "./workspace.css";
 
 export function Workspace() {
@@ -79,6 +82,7 @@ function PaneView(props: { pane: Pane }) {
       ref={section}
       class="pane"
       classList={{ "pane--focused": focused(), "pane--split": ws.layout().root.kind === "split" }}
+      style={{ "--pane-color": paneColor(props.pane.id) }}
       tabIndex={-1}
       onFocusIn={() => ws.focusPane(props.pane.id)}
     >
@@ -97,55 +101,142 @@ function PaneView(props: { pane: Pane }) {
   );
 }
 
-// paneNumber is set when the layout is split: the pill changes shape and the count names the pane.
-export function TabBar(props: { pane: Pane; inTitleBar?: boolean; paneNumber?: number }) {
+// Tabs look the same in every pane; only the pane's colour (pill, count, outline) tells panes apart.
+export function TabBar(props: { pane: Pane; inTitleBar?: boolean }) {
   const ws = useWorkspace();
-  const split = () => props.paneNumber !== undefined;
-  const countLabel = () => {
-    const n = props.pane.tabs.length;
-    const tabs = `${n} tab${n === 1 ? "" : "s"}`;
-    return split() ? `Pane ${props.paneNumber}, ${tabs}` : tabs;
+  let strip!: HTMLDivElement;
+  const [menu, setMenu] = createSignal<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const split = () => ws.layout().root.kind === "split";
+  const countLabel = () => `${props.pane.tabs.length} tab${props.pane.tabs.length === 1 ? "" : "s"}`;
+
+  // Keep the active tab visible however many tabs are open.
+  createEffect(() => {
+    const active = props.pane.active;
+    if (active) strip.querySelector(`[data-path="${CSS.escape(active)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  const tabMenu = (path: string): MenuItem[] => {
+    const pinned = isPinned(props.pane, path);
+    const others = props.pane.tabs.filter((t) => t !== path && !isPinned(props.pane, t));
+    return [
+      { label: pinned ? "Unpin" : "Pin", icon: PinIcon, hint: ws.commandShortcut("tab.pin") ?? "", run: () => ws.togglePin(props.pane.id, path) },
+      "separator",
+      { label: "Close", icon: CloseMenuIcon, hint: ws.commandShortcut("tab.close") ?? "", run: () => ws.closeTab(props.pane.id, path) },
+      ...(others.length > 0
+        ? [{ label: "Close Others", icon: CloseMenuIcon, run: () => others.forEach((t) => ws.closeTab(props.pane.id, t)) } as MenuItem]
+        : []),
+      "separator",
+      { label: "Copy Path", icon: CopyPathIcon, run: () => void navigator.clipboard.writeText(path) },
+    ];
   };
+
+  const listMenu = (): MenuItem[] =>
+    props.pane.tabs.map((path) => ({
+      label: basename(path),
+      icon: isPinned(props.pane, path) ? PinIcon : () => <FileIcon path={path} />,
+      hint: props.pane.active === path ? "●" : "",
+      run: () => ws.activateTab(props.pane.id, path),
+    }));
+
   return (
-    <div class="tabbar" classList={{ "tabbar--titlebar": props.inTitleBar === true, "tabbar--split": split() }} role="tablist">
-      <For each={props.pane.tabs}>
-        {(path) => {
-          const active = () => props.pane.active === path;
-          return (
-            <div
-              class="tab"
-              classList={{ "tab--active": active(), "tab--dirty": ws.isDirty(path) }}
-              role="tab"
-              aria-selected={active()}
-              title={path}
-              onMouseDown={(e) => e.button === 0 && e.preventDefault()}
-              onClick={() => ws.activateTab(props.pane.id, path)}
-              onAuxClick={(e) => e.button === 1 && ws.closeTab(props.pane.id, path)}
-            >
-              <FileIcon path={path} />
-              <span class="tab__title">{basename(path)}</span>
-              <button
-                class="tab__close"
-                aria-label={`Close ${basename(path)}`}
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  ws.closeTab(props.pane.id, path);
+    <div
+      class="tabbar"
+      classList={{ "tabbar--titlebar": props.inTitleBar === true, "tabbar--split": split() }}
+      style={{ "--pane-color": paneColor(props.pane.id) }}
+    >
+      <div
+        ref={strip}
+        class="tabbar__strip"
+        role="tablist"
+        onWheel={(e) => {
+          // A plain mouse wheel only scrolls vertically; turn it into sideways scrolling here.
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            strip.scrollLeft += e.deltaY;
+            e.preventDefault();
+          }
+        }}
+      >
+        <For each={props.pane.tabs}>
+          {(path) => {
+            const active = () => props.pane.active === path;
+            const pinned = () => isPinned(props.pane, path);
+            return (
+              <div
+                class="tab"
+                classList={{ "tab--active": active(), "tab--dirty": ws.isDirty(path), "tab--pinned": pinned() }}
+                data-path={path}
+                role="tab"
+                aria-selected={active()}
+                title={path}
+                onMouseDown={(e) => e.button === 0 && e.preventDefault()}
+                onClick={() => ws.activateTab(props.pane.id, path)}
+                onAuxClick={(e) => e.button === 1 && !pinned() && ws.closeTab(props.pane.id, path)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu({ x: e.clientX, y: e.clientY, items: tabMenu(path) });
                 }}
               >
-                <span class="tab__dirty" aria-hidden="true" />
-                <CloseIcon />
-              </button>
-            </div>
-          );
-        }}
-      </For>
+                <FileIcon path={path} />
+                <span class="tab__title">{basename(path)}</span>
+                <Show
+                  when={!pinned()}
+                  fallback={
+                    <button
+                      class="tab__pin"
+                      aria-label={`Unpin ${basename(path)}`}
+                      title="Unpin"
+                      tabIndex={-1}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        ws.togglePin(props.pane.id, path);
+                      }}
+                    >
+                      <PinGlyph />
+                    </button>
+                  }
+                >
+                  <button
+                    class="tab__close"
+                    aria-label={`Close ${basename(path)}`}
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      ws.closeTab(props.pane.id, path);
+                    }}
+                  >
+                    <span class="tab__dirty" aria-hidden="true" />
+                    <CloseIcon />
+                  </button>
+                </Show>
+              </div>
+            );
+          }}
+        </For>
+      </div>
       <Show when={props.inTitleBar}>
-        <span class="tabbar__count" title={countLabel()} aria-label={countLabel()}>
-          {split() ? `${props.paneNumber} · ${props.pane.tabs.length}` : props.pane.tabs.length}
-        </span>
+        <button
+          class="tabbar__count"
+          title={`${countLabel()}: show all`}
+          aria-label={`${countLabel()}, show all`}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: rect.left, y: rect.bottom + 4, items: listMenu() });
+          }}
+        >
+          {props.pane.tabs.length}
+        </button>
       </Show>
+      <Show when={menu()}>{(m) => <ContextMenu x={m().x} y={m().y} items={m().items} onClose={() => setMenu(null)} />}</Show>
     </div>
+  );
+}
+
+function PinGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9.5 2.5l4 4-2.5 1-2.5 2.5.5 3-1 1-6-6 1-1 3 .5L8.5 5zM5 11l-2.5 2.5" />
+    </svg>
   );
 }
 

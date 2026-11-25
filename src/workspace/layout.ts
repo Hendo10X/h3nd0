@@ -6,7 +6,9 @@ export type Direction = "row" | "column";
 export interface Pane {
   kind: "pane";
   id: string;
+  // Pinned tabs always form the front of `tabs`, in pin order.
   tabs: readonly string[];
+  pinned: readonly string[];
   active: string | null;
 }
 
@@ -29,7 +31,7 @@ export interface Layout {
 export const MIN_RATIO = 0.15;
 
 export function createLayout(paneId: string, tabs: readonly string[] = []): Layout {
-  return { root: { kind: "pane", id: paneId, tabs, active: tabs[0] ?? null }, focused: paneId };
+  return { root: { kind: "pane", id: paneId, tabs, pinned: [], active: tabs[0] ?? null }, focused: paneId };
 }
 
 export function panes(node: LayoutNode): Pane[] {
@@ -76,7 +78,9 @@ export function openPath(layout: Layout, path: string): Layout {
   if (existing) return activateTab(layout, existing.id, path);
 
   const root = replacePane(layout.root, layout.focused, (pane) => {
-    const at = pane.active === null ? pane.tabs.length : pane.tabs.indexOf(pane.active) + 1;
+    // New tabs open after the active one, but never inside the pinned group.
+    const afterActive = pane.active === null ? pane.tabs.length : pane.tabs.indexOf(pane.active) + 1;
+    const at = Math.max(afterActive, pane.pinned.length);
     return { ...pane, tabs: [...pane.tabs.slice(0, at), path, ...pane.tabs.slice(at)], active: path };
   });
   return { ...layout, root };
@@ -106,7 +110,8 @@ export function closeTab(layout: Layout, paneId: string, path: string): Layout {
   if (tabs.length === 0 && layout.root.kind === "split") return closePane(layout, paneId);
 
   const active = pane.active !== path ? pane.active : (tabs[index] ?? tabs[index - 1] ?? null);
-  return { ...layout, root: replacePane(layout.root, paneId, (p) => ({ ...p, tabs, active })) };
+  const pinned = pane.pinned.filter((t) => t !== path);
+  return { ...layout, root: replacePane(layout.root, paneId, (p) => ({ ...p, tabs, pinned, active })) };
 }
 
 export function closePane(layout: Layout, paneId: string): Layout {
@@ -123,9 +128,24 @@ export function splitFocused(layout: Layout, direction: Direction, newPaneId: st
     direction,
     ratio: 0.5,
     first: pane,
-    second: { kind: "pane", id: newPaneId, tabs: [], active: null },
+    second: { kind: "pane", id: newPaneId, tabs: [], pinned: [], active: null },
   }));
   return { root, focused: newPaneId };
+}
+
+export function isPinned(pane: Pane, path: string): boolean {
+  return pane.pinned.includes(path);
+}
+
+// Pinning moves the tab to the end of the pinned group; unpinning moves it just after it.
+export function togglePin(layout: Layout, paneId: string, path: string): Layout {
+  const pane = findPane(layout.root, paneId);
+  if (!pane || !pane.tabs.includes(path)) return layout;
+  const rest = pane.tabs.filter((t) => t !== path);
+  const pinned = isPinned(pane, path) ? pane.pinned.filter((t) => t !== path) : [...pane.pinned, path];
+  const at = isPinned(pane, path) ? pinned.length : pinned.length - 1;
+  const tabs = [...rest.slice(0, at), path, ...rest.slice(at)];
+  return { ...layout, root: replacePane(layout.root, paneId, (p) => ({ ...p, tabs, pinned })) };
 }
 
 export function setRatio(layout: Layout, splitId: string, ratio: number): Layout {

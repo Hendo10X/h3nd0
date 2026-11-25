@@ -350,6 +350,10 @@ export function App() {
         setSidebarOpen(state.sidebarOpen);
         for (const path of state.openFiles) if (path !== state.activeFile) await openPath(path);
         if (state.activeFile) await openPath(state.activeFile);
+        for (const path of state.pinnedFiles) {
+          const pane = L.paneContaining(layout().root, path);
+          if (pane && !L.isPinned(pane, path)) setLayout((l) => L.togglePin(l, pane.id, path));
+        }
         setMessage(null);
       }
     } finally {
@@ -365,6 +369,7 @@ export function App() {
     const state: UiState = {
       lastFolder: workspace()?.root ?? null,
       openFiles: L.panes(layout().root).flatMap((pane) => pane.tabs),
+      pinnedFiles: L.panes(layout().root).flatMap((pane) => pane.pinned),
       activeFile: activePath(),
       recentFiles: recentFiles(),
       sidebarOpen: sidebarOpen(),
@@ -421,6 +426,14 @@ export function App() {
     run: async () => {
       const count = documents.dirtyPaths().length;
       if (count > 0 && (await files.saveAll())) setMessage({ tone: "info", text: `Saved ${count} file${count === 1 ? "" : "s"}` });
+    },
+  });
+  commands.register({
+    id: "tab.pin",
+    title: "Pin / Unpin Tab",
+    run: () => {
+      const pane = L.focusedPane(layout());
+      if (pane.active !== null) setLayout((l) => L.togglePin(l, pane.id, pane.active!));
     },
   });
   commands.register({ id: "tab.next", title: "Next Tab", run: () => void setLayout((l) => L.cycleTab(l, 1)) });
@@ -625,6 +638,7 @@ export function App() {
     focusPane: (paneId) => setLayout((l) => L.focusPane(l, paneId)),
     activateTab: (paneId, path) => setLayout((l) => L.activateTab(l, paneId, path)),
     closeTab,
+    togglePin: (paneId, path) => setLayout((l) => L.togglePin(l, paneId, path)),
     setRatio: (splitId, ratio) => setLayout((l) => L.setRatio(l, splitId, ratio)),
     reportCursor: setCursor,
     hasWorkspace: () => workspace() !== null,
@@ -649,10 +663,8 @@ export function App() {
           onRun={(id) => commands.run(id)}
           center={(() => {
             // Tabs always sit in the title bar; with splits they belong to the focused pane.
-            const all = L.panes(layout().root);
             const pane = L.focusedPane(layout());
-            if (pane.tabs.length === 0) return undefined;
-            return all.length > 1 ? <TabBar pane={pane} inTitleBar paneNumber={all.indexOf(pane) + 1} /> : <TabBar pane={pane} inTitleBar />;
+            return pane.tabs.length > 0 ? <TabBar pane={pane} inTitleBar /> : undefined;
           })()}
         />
         <div class="app__body">

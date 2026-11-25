@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { fuzzyFilter } from "./fuzzy";
-import { FileIcon } from "../ui/icons";
+import { FileIcon, FolderIcon } from "../ui/icons";
 import { highlight, positionsToRanges } from "./highlight";
 import "./search.css";
 
@@ -9,9 +9,12 @@ const MAX_RESULTS = 50;
 export interface QuickOpenItem {
   label: string;
   path: string;
+  hint?: string;
 }
 
 interface QuickOpenProps {
+  mode: "files" | "commands" | "folders";
+  placeholder?: string;
   items: readonly QuickOpenItem[];
   loading: boolean;
   onPick: (item: QuickOpenItem) => void;
@@ -23,6 +26,8 @@ export function QuickOpen(props: QuickOpenProps) {
   const [query, setQuery] = createSignal("");
   const [selected, setSelected] = createSignal(0);
 
+  const placeholder = () =>
+    props.placeholder ?? (props.mode === "files" ? "Go to file" : props.mode === "folders" ? "Choose a folder" : "Run a command");
   const results = createMemo(() => fuzzyFilter(query(), props.items, (item) => item.label, MAX_RESULTS));
   createEffect(on(query, () => setSelected(0), { defer: true }));
 
@@ -53,11 +58,16 @@ export function QuickOpen(props: QuickOpenProps) {
 
   return (
     <div class="palette-backdrop" onMouseDown={() => props.onClose()}>
-      <div class="palette" role="dialog" aria-label="Go to file" onMouseDown={(e) => e.stopPropagation()}>
+      <div
+        class="palette"
+        role="dialog"
+        aria-label={placeholder()}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <input
           ref={input}
           class="palette__input"
-          placeholder="Go to file"
+          placeholder={placeholder()}
           spellcheck={false}
           role="combobox"
           aria-expanded="true"
@@ -72,7 +82,8 @@ export function QuickOpen(props: QuickOpenProps) {
           <For each={results()}>
             {(result, index) => {
               const label = result.item.label;
-              const nameStart = Math.max(label.lastIndexOf("/"), label.lastIndexOf("\\")) + 1;
+              const isFile = props.mode !== "commands";
+              const nameStart = isFile ? Math.max(label.lastIndexOf("/"), label.lastIndexOf("\\")) + 1 : 0;
               const name = label.slice(nameStart);
               const dir = label.slice(0, Math.max(0, nameStart - 1));
               const positions = result.match.positions;
@@ -90,16 +101,23 @@ export function QuickOpen(props: QuickOpenProps) {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(index())}
                 >
-                  <FileIcon path={label} />
+                  <Show when={isFile}>
+                    {props.mode === "folders" ? <FolderIcon open={false} /> : <FileIcon path={label} />}
+                  </Show>
                   <span class="palette__name">{highlight(name, positionsToRanges(positions, nameStart, name.length))}</span>
-                  <span class="palette__dir">{highlight(dir, positionsToRanges(positions, 0, dir.length))}</span>
+                  <Show when={isFile}>
+                    <span class="palette__dir">{highlight(dir, positionsToRanges(positions, 0, dir.length))}</span>
+                  </Show>
+                  <Show when={result.item.hint}>{(hint) => <kbd class="palette__hint">{hint()}</kbd>}</Show>
                 </li>
               );
             }}
           </For>
         </ul>
         <Show when={results().length === 0}>
-          <p class="palette__empty">{props.loading ? "Indexing files…" : "No matching files"}</p>
+          <p class="palette__empty">
+            {props.loading ? "Indexing files…" : `No matching ${props.mode}`}
+          </p>
         </Show>
       </div>
     </div>

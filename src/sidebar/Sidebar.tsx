@@ -4,6 +4,7 @@ import { formatKey } from "../commands/keybindings";
 import type { RevealTarget } from "../editor/Editor";
 import { SearchPanel } from "../search/SearchPanel";
 import { FileTree } from "./FileTree";
+import type { DialogRequest } from "../ui/Dialog";
 import "./sidebar.css";
 
 export const SIDEBAR_MIN_WIDTH = 160;
@@ -24,6 +25,14 @@ interface SidebarProps {
   onViewChange: (view: SidebarView) => void;
   searchFocusRequest: number;
   onReveal: (target: RevealTarget) => void;
+  ask: <T extends string>(request: Omit<DialogRequest<T>, "resolve">) => Promise<T | null>;
+  canChange: (path: string) => boolean;
+  onRenamed: (oldPath: string, newPath: string) => void;
+  onDeleted: (path: string) => void;
+  onMoved: (oldPath: string, newPath: string) => void;
+  onSelect: (path: string | null) => void;
+  onMoveToFolder: (path: string) => void;
+  createRequest: { isDir: boolean; n: number } | null;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -75,10 +84,21 @@ export function Sidebar(props: SidebarProps) {
                     <ViewTab view="search" label="Search" current={props.view} onSelect={props.onViewChange} />
                   </div>
                   <div class="sidebar__view" hidden={props.view !== "files"}>
-                    <header class="sidebar__header" title={root}>
-                      {workspace().name}
-                    </header>
-                    <FileTree root={root} activePath={props.activePath} onOpen={props.onOpenFile} onError={props.onError} />
+                    <FileTree
+                      root={root}
+                      title={workspace().name}
+                      activePath={props.activePath}
+                      onOpen={props.onOpenFile}
+                      onError={props.onError}
+                      ask={props.ask}
+                      canChange={props.canChange}
+                      onRenamed={props.onRenamed}
+                      onDeleted={props.onDeleted}
+                      onMoved={props.onMoved}
+                      onSelect={props.onSelect}
+                      onMoveToFolder={props.onMoveToFolder}
+                      createRequest={props.createRequest}
+                    />
                   </div>
                   <div class="sidebar__view" hidden={props.view !== "search"}>
                     <SearchPanel focusRequest={props.searchFocusRequest} onReveal={props.onReveal} />

@@ -186,3 +186,44 @@
 .sidebar__view[hidden] {
   display: none;
 }
+
+.filetree-wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.filetree:focus-visible {
+  outline: none;
+}
+
+.tree-row--selected {
+  background: #ffffff0a;
+}
+
+.filetree:focus .tree-row--selected {
+  box-shadow: inset 0 0 0 1px #3080ff80;
+}
+
+.tree-row--cut {
+  opacity: 0.45;
+}
+
+.tree-row--drop {
+  background: #3080ff26;
+  color: var(--foreground);
+}
+
+.tree-row__input {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--primary-accent);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  outline: none;
+}

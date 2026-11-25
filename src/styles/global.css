@@ -43,3 +43,8 @@ body {
   min-width: 0;
   min-height: 0;
 }
+
+.app--restoring,
+.app--restoring * {
+  transition: none !important;
+}

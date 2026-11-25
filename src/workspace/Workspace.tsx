@@ -1,6 +1,6 @@
 import { For, Match, Show, Switch, createEffect } from "solid-js";
 import { Editor } from "../editor/Editor";
-import { FileIcon } from "../ui/icons";
+import { FileIcon, FolderIcon } from "../ui/icons";
 import { PixelWordmark } from "../ui/PixelWordmark";
 import { basename, isMac } from "../core/platform";
 import { useWorkspace } from "./context";
@@ -87,7 +87,7 @@ function PaneView(props: { pane: Pane }) {
       <Show when={showTabs()}>
         <TabBar pane={props.pane} />
       </Show>
-      <Show when={props.pane.active} fallback={ws.layout().root.kind === "pane" ? <Welcome /> : <EmptyPane />}>
+      <Show when={props.pane.active} fallback={!ws.ready() ? null : ws.layout().root.kind === "pane" && !ws.hasWorkspace() ? <Welcome /> : <EmptyPane />}>
         {(path) => (
           <Editor
             path={path()}
@@ -112,7 +112,7 @@ function TabBar(props: { pane: Pane }) {
           return (
             <div
               class="tab"
-              classList={{ "tab--active": active() }}
+              classList={{ "tab--active": active(), "tab--dirty": ws.isDirty(path) }}
               role="tab"
               aria-selected={active()}
               title={path}
@@ -131,6 +131,7 @@ function TabBar(props: { pane: Pane }) {
                   ws.closeTab(props.pane.id, path);
                 }}
               >
+                <span class="tab__dirty" aria-hidden="true" />
                 <CloseIcon />
               </button>
             </div>
@@ -155,29 +156,57 @@ function EmptyPane() {
   );
 }
 
-const WELCOME_ACTIONS = {
-  noFolder: ["folder.open", "file.open"],
-  withFolder: ["quickOpen.show", "search.show", "file.open"],
-} as const;
+const WELCOME_ACTIONS = ["folder.open", "file.open", "commandPalette.show"] as const;
+
+const RECENT_LIMIT = 5;
 
 function Welcome() {
   const ws = useWorkspace();
-  const actions = () => (ws.hasWorkspace() ? WELCOME_ACTIONS.withFolder : WELCOME_ACTIONS.noFolder);
+  const folders = () => ws.recentFolders().slice(0, RECENT_LIMIT);
+  const files = () => ws.recentFiles().slice(0, RECENT_LIMIT);
+  const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")));
+
   return (
     <div class="welcome">
-<h1 class="welcome__title">
-        <PixelWordmark text="h3nd0" pixel={7} />
+      <h1 class="welcome__title">
+        <PixelWordmark text="h3nd0" pixel={5} />
       </h1>
       <p class="welcome__tagline">The editor is just for code. Agents knock; you review.</p>
-      <div class="welcome__actions">
-        <For each={actions()}>
-          {(id) => (
-            <button class="welcome__action" onClick={() => ws.runCommand(id)}>
-              <span>{ws.commandTitle(id)}</span>
-              <kbd>{ws.commandShortcut(id) ?? ""}</kbd>
-            </button>
-          )}
-        </For>
+      <div class="welcome__stack">
+        <section class="welcome__section" aria-labelledby="welcome-start">
+          <h2 id="welcome-start" class="welcome__heading">Start</h2>
+          <For each={WELCOME_ACTIONS}>
+            {(id) => (
+              <button class="welcome__action" onClick={() => ws.runCommand(id)}>
+                <span>{ws.commandTitle(id)}</span>
+                <kbd>{ws.commandShortcut(id) ?? ""}</kbd>
+              </button>
+            )}
+          </For>
+        </section>
+        <Show when={folders().length > 0 || files().length > 0}>
+          <section class="welcome__section" aria-labelledby="welcome-recent">
+            <h2 id="welcome-recent" class="welcome__heading">Recent</h2>
+            <For each={folders()}>
+              {(folder) => (
+                <button class="welcome__recent" title={folder} onClick={() => ws.openRecentFolder(folder)}>
+                  <FolderIcon open={false} />
+                  <span class="welcome__recent-name">{basename(folder)}</span>
+                  <span class="welcome__recent-where">{parentOf(folder)}</span>
+                </button>
+              )}
+            </For>
+            <For each={files()}>
+              {(file) => (
+                <button class="welcome__recent" title={file.path} onClick={() => ws.openRecentFile(file)}>
+                  <FileIcon path={file.path} />
+                  <span class="welcome__recent-name">{basename(file.path)}</span>
+                  <span class="welcome__recent-where">{basename(file.folder)}</span>
+                </button>
+              )}
+            </For>
+          </section>
+        </Show>
       </div>
     </div>
   );

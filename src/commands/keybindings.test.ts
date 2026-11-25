@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_KEYBINDINGS, KeybindingResolver, TERMINAL_PASSTHROUGH, eventToKey, setKeyboardLayout } from "./keybindings";
+import { DEFAULT_KEYBINDINGS, KeybindingResolver, TERMINAL_PASSTHROUGH, eventToKey, formatKey, setKeyboardLayout } from "./keybindings";
 
 afterEach(() => setKeyboardLayout(null));
 
@@ -95,5 +95,13 @@ describe("TERMINAL_PASSTHROUGH", () => {
   it("only names commands that have a keybinding", () => {
     const bound = new Set(DEFAULT_KEYBINDINGS.map((b) => b.command));
     for (const command of TERMINAL_PASSTHROUGH) expect(bound, command).toContain(command);
+  });
+});
+
+describe("formatKey", () => {
+  it("shows printed characters instead of key names", () => {
+    expect(formatKey("Mod+Backquote")).toBe("Ctrl+`");
+    expect(formatKey("Mod+K Mod+Backslash")).toBe("Ctrl+K Ctrl+\\");
+    expect(formatKey("Mod+Shift+P")).toBe("Ctrl+Shift+P");
   });
 });

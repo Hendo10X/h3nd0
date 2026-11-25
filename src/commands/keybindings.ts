@@ -8,8 +8,15 @@ export interface Keybinding {
 // App shortcuts run before the editor's keymap, so none may collide with an editing key.
 export const DEFAULT_KEYBINDINGS: readonly Keybinding[] = [
   { key: "Mod+P", command: "quickOpen.show" },
+  { key: "Mod+Shift+P", command: "commandPalette.show" },
   { key: "Mod+O", command: "file.open" },
+  { key: "Mod+S", command: "file.save" },
+  { key: "Mod+N", command: "file.new" },
+  { key: "Mod+Shift+N", command: "folder.new" },
+  { key: "Mod+Alt+M", command: "file.moveToFolder" },
+  { key: "Mod+K S", command: "file.saveAll" },
   { key: "Mod+K Mod+O", command: "folder.open" },
+  { key: "Mod+K F", command: "folder.close" },
   { key: "Mod+B", command: "sidebar.toggle" },
   { key: "Mod+Shift+E", command: "sidebar.showFiles" },
   { key: "Mod+Shift+F", command: "search.show" },
@@ -55,6 +62,7 @@ export function setKeyboardLayout(map: ReadonlyMap<string, string> | null): void
 export const TERMINAL_PASSTHROUGH: ReadonlySet<string> = new Set([
   "terminal.toggle",
   "quickOpen.show",
+  "commandPalette.show",
   "search.show",
   "tab.next",
   "tab.previous",
@@ -102,8 +110,14 @@ function canonical(key: string): string {
   return isMac ? key : key.replace(/\bCtrl\b/g, "Mod");
 }
 
+const CHAR_FOR_NAME: Record<string, string> = Object.fromEntries(
+  Object.entries(CODE_FOR_CHAR).map(([char, name]) => [name, char === " " ? "Space" : char]),
+);
+
+// Shows the printed character ("Ctrl+`") rather than the internal key name ("Ctrl+Backquote").
 export function formatKey(key: string): string {
-  return isMac ? key.replace(/Mod\+/g, "⌘").replace(/Shift\+/g, "⇧").replace(/Alt\+/g, "⌥") : key.replace(/Mod/g, "Ctrl");
+  const printed = key.replace(/\b(Backslash|Slash|BracketLeft|BracketRight|Comma|Period|Semicolon|Quote|Backquote|Minus|Equal)\b/g, (name) => CHAR_FOR_NAME[name] ?? name);
+  return isMac ? printed.replace(/Mod\+/g, "⌘").replace(/Shift\+/g, "⇧").replace(/Alt\+/g, "⌥") : printed.replace(/Mod/g, "Ctrl");
 }
 
 export type KeyResult =

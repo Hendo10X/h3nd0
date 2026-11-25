@@ -3,6 +3,7 @@ use crate::fs::{self, DirEntry, FsError, TextFile};
 use crate::lsp::{self, LspServers};
 use crate::search::{self, FileList, FileMatches, SearchQuery, SearchSummary};
 use crate::terminal::{self, Terminals};
+use crate::recent::{self, RecentFolders};
 use crate::trust::TrustStore;
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{DebounceEventResult, Debouncer, new_debouncer};
@@ -18,6 +19,13 @@ use tauri_plugin_dialog::DialogExt;
 
 pub const FS_CHANGED_EVENT: &str = "fs-changed";
 
+// Keep in sync with FsChanged in src/core/fs.ts.
+#[derive(Serialize, Clone)]
+struct FsChanged {
+    dirs: BTreeSet<String>,
+    files: BTreeSet<String>,
+}
+
 #[derive(Default)]
 pub struct AppState {
     access: Arc<Mutex<Access>>,
@@ -26,11 +34,15 @@ pub struct AppState {
     terminals: Arc<Terminals>,
     lsp: Arc<LspServers>,
     trust: Arc<Mutex<TrustStore>>,
+    recent: Arc<Mutex<RecentFolders>>,
+    ui_state_file: Mutex<Option<PathBuf>>,
 }
 
 impl AppState {
-    pub fn load_trust(&self, file: PathBuf) {
-        *lock(&self.trust) = TrustStore::load(file);
+    pub fn load_config(&self, dir: &Path) {
+        *lock(&self.trust) = TrustStore::load(dir.join("trusted-folders.json"));
+        *lock(&self.recent) = RecentFolders::load(dir.join("recent-folders.json"));
+        *lock(&self.ui_state_file) = Some(dir.join("ui-state.json"));
     }
 }
 
@@ -57,13 +69,66 @@ pub async fn pick_workspace(app: AppHandle, state: State<'_, AppState>) -> Resul
         return Ok(None);
     };
     let root = canonical(&picked.into_path().map_err(FsError::io)?)?;
+    open_root(app, &state, root).map(Some)
+}
 
+fn open_root(app: AppHandle, state: &AppState, root: PathBuf) -> Result<WorkspaceInfo, FsError> {
     let watcher = watch(app, &root)?;
     lock(&state.access).set_root(root.clone());
     *lock(&state.watcher) = Some(watcher);
+    // Recording is best effort: failing to save the list shouldn't stop the folder opening.
+    let _ = lock(&state.recent).touch(root.clone());
 
     let name = root.file_name().map_or_else(|| root.to_string_lossy(), |n| n.to_string_lossy()).into_owned();
-    Ok(Some(WorkspaceInfo { root: root.to_string_lossy().into_owned(), name }))
+    Ok(WorkspaceInfo { root: root.to_string_lossy().into_owned(), name })
+}
+
+// Back to "no folder": stop watching it and revoke access to its files (picked files stay allowed).
+#[tauri::command]
+pub fn close_workspace(state: State<'_, AppState>) {
+    *lock(&state.watcher) = None;
+    lock(&state.access).clear_root();
+}
+
+#[tauri::command]
+pub fn recent_folders(state: State<'_, AppState>) -> Vec<String> {
+    lock(&state.recent).list().iter().map(|p| p.to_string_lossy().into_owned()).collect()
+}
+
+// Reopens a folder without the dialog, but only one the user picked in the dialog before.
+#[tauri::command]
+pub async fn open_recent_folder(path: PathBuf, app: AppHandle, state: State<'_, AppState>) -> Result<WorkspaceInfo, FsError> {
+    let recent = Arc::clone(&state.recent);
+    let root = blocking(move || -> Result<PathBuf, FsError> {
+        if !lock(&recent).contains(&path) {
+            return Err(FsError::OutsideWorkspace);
+        }
+        match canonical(&path) {
+            Ok(root) if root.is_dir() => Ok(root),
+            Ok(_) => Err(FsError::NotADirectory),
+            Err(err) => {
+                if matches!(err, FsError::NotFound) {
+                    let _ = lock(&recent).forget(&path);
+                }
+                Err(err)
+            }
+        }
+    })
+    .await??;
+    open_root(app, &state, root)
+}
+
+#[tauri::command]
+pub async fn load_ui_state(state: State<'_, AppState>) -> Result<Option<String>, FsError> {
+    let Some(file) = lock(&state.ui_state_file).clone() else { return Ok(None) };
+    blocking(move || std::fs::read_to_string(&file).ok().filter(|text| recent::validate_ui_state(text).is_ok())).await
+}
+
+#[tauri::command]
+pub async fn save_ui_state(text: String, state: State<'_, AppState>) -> Result<(), FsError> {
+    recent::validate_ui_state(&text)?;
+    let Some(file) = lock(&state.ui_state_file).clone() else { return Ok(()) };
+    blocking(move || recent::write_atomically(&file, &text)).await?
 }
 
 #[tauri::command]
@@ -87,6 +152,82 @@ pub async fn read_text_file(path: PathBuf, state: State<'_, AppState>) -> Result
     blocking(move || {
         let path = lock(&access).authorize(&path)?;
         fs::read_text_file(&path)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn write_text_file(path: PathBuf, text: String, state: State<'_, AppState>) -> Result<u64, FsError> {
+    let access = Arc::clone(&state.access);
+    blocking(move || {
+        let path = lock(&access).authorize(&path)?;
+        fs::write_text_file(&path, &text)
+    })
+    .await?
+}
+
+// Creating, renaming and deleting are only allowed inside the open folder, never on picked files.
+fn inside_root(access: &Access, path: &Path) -> Result<(PathBuf, PathBuf), FsError> {
+    let path = access.authorize(path)?;
+    let root = access.root()?;
+    if !path.starts_with(&root) {
+        return Err(FsError::OutsideWorkspace);
+    }
+    Ok((path, root))
+}
+
+#[tauri::command]
+pub async fn create_entry(dir: PathBuf, name: String, is_dir: bool, state: State<'_, AppState>) -> Result<String, FsError> {
+    let access = Arc::clone(&state.access);
+    blocking(move || {
+        let (dir, _) = inside_root(&lock(&access), &dir)?;
+        let path = if is_dir { fs::create_dir(&dir, &name)? } else { fs::create_file(&dir, &name)? };
+        Ok(path.to_string_lossy().into_owned())
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn rename_entry(path: PathBuf, new_name: String, state: State<'_, AppState>) -> Result<String, FsError> {
+    let access = Arc::clone(&state.access);
+    blocking(move || {
+        let (path, root) = inside_root(&lock(&access), &path)?;
+        if path == root {
+            return Err(FsError::IsWorkspaceRoot);
+        }
+        Ok(fs::rename_entry(&path, &new_name)?.to_string_lossy().into_owned())
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn move_entry(path: PathBuf, dest_dir: PathBuf, state: State<'_, AppState>) -> Result<String, FsError> {
+    let access = Arc::clone(&state.access);
+    blocking(move || {
+        let access = lock(&access);
+        let (path, root) = inside_root(&access, &path)?;
+        let (dest_dir, _) = inside_root(&access, &dest_dir)?;
+        if path == root {
+            return Err(FsError::IsWorkspaceRoot);
+        }
+        if !dest_dir.is_dir() {
+            return Err(FsError::NotADirectory);
+        }
+        Ok(fs::move_entry(&path, &dest_dir)?.to_string_lossy().into_owned())
+    })
+    .await?
+}
+
+// Moves to the Recycle Bin / Trash rather than deleting, so a mistake can be undone.
+#[tauri::command]
+pub async fn trash_entry(path: PathBuf, state: State<'_, AppState>) -> Result<(), FsError> {
+    let access = Arc::clone(&state.access);
+    blocking(move || {
+        let (path, root) = inside_root(&lock(&access), &path)?;
+        if path == root {
+            return Err(FsError::IsWorkspaceRoot);
+        }
+        trash::delete(&path).map_err(FsError::io)
     })
     .await?
 }
@@ -246,14 +387,17 @@ pub fn lsp_stop(id: u32, state: State<'_, AppState>) {
 fn watch(app: AppHandle, root: &Path) -> Result<Debouncer<RecommendedWatcher>, FsError> {
     let mut debouncer = new_debouncer(Duration::from_millis(150), move |result: DebounceEventResult| {
         let Ok(events) = result else { return };
-        let dirs: BTreeSet<String> = events
+        let paths: Vec<&Path> = events
             .iter()
-            .filter(|event| !event.path.components().any(|c| c == Component::Normal(".git".as_ref())))
-            .filter_map(|event| event.path.parent())
-            .map(|dir| dir.to_string_lossy().into_owned())
+            .map(|event| event.path.as_path())
+            .filter(|path| !path.components().any(|c| c == Component::Normal(".git".as_ref())))
+            .filter(|path| !path.to_string_lossy().ends_with(".h3nd0-save"))
             .collect();
+        let dirs: BTreeSet<String> =
+            paths.iter().filter_map(|path| path.parent()).map(|dir| dir.to_string_lossy().into_owned()).collect();
+        let files: BTreeSet<String> = paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
         if !dirs.is_empty() {
-            let _ = app.emit(FS_CHANGED_EVENT, dirs);
+            let _ = app.emit(FS_CHANGED_EVENT, FsChanged { dirs, files });
         }
     })
     .map_err(FsError::io)?;

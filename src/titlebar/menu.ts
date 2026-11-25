@@ -14,15 +14,43 @@ const separator: MenuEntry = { kind: "separator" };
 export const APP_MENU: readonly Menu[] = [
   {
     label: "File",
-    entries: [cmd("file.open"), cmd("folder.open"), cmd("quickOpen.show"), separator, cmd("tab.close"), separator, cmd("window.close")],
+    entries: [
+      cmd("file.new"),
+      cmd("folder.new"),
+      separator,
+      cmd("file.open"),
+      cmd("folder.open"),
+      cmd("folder.close"),
+      cmd("quickOpen.show"),
+      separator,
+      cmd("file.save"),
+      cmd("file.saveAll"),
+      separator,
+      cmd("file.moveToFolder"),
+      separator,
+      cmd("tab.close"),
+      separator,
+      cmd("window.close"),
+    ],
   },
   {
     label: "Edit",
-    entries: [cmd("edit.undo"), cmd("edit.redo"), separator, cmd("edit.selectAll"), separator, cmd("search.show")],
+    entries: [
+      cmd("edit.undo"),
+      cmd("edit.redo"),
+      separator,
+      cmd("edit.find"),
+      cmd("edit.replace"),
+      cmd("edit.selectAll"),
+      separator,
+      cmd("search.show"),
+    ],
   },
   {
     label: "View",
     entries: [
+      cmd("commandPalette.show"),
+      separator,
       cmd("sidebar.toggle"),
       cmd("sidebar.showFiles"),
       cmd("search.show"),
@@ -47,6 +75,8 @@ const EDITOR_KEYS: Record<string, string> = {
   "edit.undo": "Mod+Z",
   "edit.redo": isMac ? "Mod+Shift+Z" : "Mod+Y",
   "edit.selectAll": "Mod+A",
+  "edit.find": "Mod+F",
+  "edit.replace": "Mod+H",
 };
 
 export function shortcutFor(command: string, bindings: readonly Keybinding[]): string | null {

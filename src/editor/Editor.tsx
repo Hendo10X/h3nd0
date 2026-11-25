@@ -13,6 +13,8 @@ import {
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput } from "@codemirror/language";
+import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { createFindPanel, openFind } from "./findPanel";
 import type { Documents } from "../workspace/documents";
 import type { TextFile } from "../core/fs";
 import { lspExtension } from "../lsp/extension";
@@ -55,11 +57,27 @@ const coreExtensions = [
   indentOnInput(),
   bracketMatching(),
   highlightActiveLine(),
-  keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, indentWithTab]),
+  search({ top: true, createPanel: createFindPanel }),
+  highlightSelectionMatches(),
+  keymap.of([
+    { key: "Mod-f", run: (view) => (openFind(view, false), true), preventDefault: true },
+    { key: "Mod-h", run: (view) => (openFind(view, true), true), preventDefault: true },
+    ...searchKeymap,
+    ...defaultKeymap,
+    ...historyKeymap,
+    ...foldKeymap,
+    indentWithTab,
+  ]),
   h3nd0Theme,
 ];
 
 let lastFocused: EditorView | null = null;
+const liveViews = new Map<string, EditorView>();
+
+// The view currently showing a file, if any: its state is newer than the stored copy.
+export function viewFor(path: string): EditorView | undefined {
+  return liveViews.get(path);
+}
 
 // The editor menu commands act on: the most recently focused one that still exists.
 export function activeEditor(): EditorView | null {
@@ -115,6 +133,8 @@ export function Editor(props: EditorProps) {
     if (!doc) return;
     const isNew = doc.state === null;
     view.setState(doc.state ?? createState(doc.file));
+    if (shownPath !== undefined && liveViews.get(shownPath) === view) liveViews.delete(shownPath);
+    liveViews.set(path, view);
     shownPath = path;
     if (isNew) {
       props.documents.saveState(path, view.state);
@@ -140,6 +160,7 @@ export function Editor(props: EditorProps) {
       // View-level hook, not an extension, so it doesn't travel with the state.
       dispatchTransactions(transactions, v) {
         v.update(transactions);
+        if (shownPath !== undefined && transactions.some((tr) => tr.docChanged)) props.documents.track(shownPath, v.state);
         if (transactions.some((tr) => tr.selection || tr.docChanged)) report();
       },
     });
@@ -168,6 +189,7 @@ export function Editor(props: EditorProps) {
   onCleanup(() => {
     if (view && shownPath !== undefined) props.documents.saveState(shownPath, view.state);
     if (lastFocused === view) lastFocused = null;
+    if (shownPath !== undefined && liveViews.get(shownPath) === view) liveViews.delete(shownPath);
     view?.destroy();
   });
 

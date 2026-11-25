@@ -1,6 +1,7 @@
 mod access;
 mod fs;
 mod lsp;
+mod recent;
 mod search;
 mod terminal;
 mod trust;
@@ -16,14 +17,24 @@ pub fn run() {
         .setup(|app| {
             use tauri::Manager;
             let dir = app.path().app_config_dir()?;
-            app.state::<workspace::AppState>().load_trust(dir.join("trusted-folders.json"));
+            app.state::<workspace::AppState>().load_config(&dir);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             workspace::pick_workspace,
+            workspace::recent_folders,
+            workspace::close_workspace,
+            workspace::open_recent_folder,
+            workspace::load_ui_state,
+            workspace::save_ui_state,
             workspace::pick_file,
             workspace::read_text_file,
             workspace::list_dir,
+            workspace::write_text_file,
+            workspace::create_entry,
+            workspace::rename_entry,
+            workspace::trash_entry,
+            workspace::move_entry,
             workspace::list_files,
             workspace::search_project,
             workspace::cancel_search,

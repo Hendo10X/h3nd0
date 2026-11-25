@@ -13,6 +13,10 @@ impl Access {
         self.root = Some(root);
     }
 
+    pub fn clear_root(&mut self) {
+        self.root = None;
+    }
+
     pub fn root(&self) -> Result<PathBuf, FsError> {
         self.root.clone().ok_or(FsError::NoWorkspace)
     }
@@ -43,6 +47,19 @@ mod tests {
         let mut access = Access::default();
         access.set_root(canonical(root).unwrap());
         access
+    }
+
+    #[test]
+    fn clearing_the_root_revokes_access_but_keeps_picked_files() {
+        let tmp = TempDir::new("access-clear");
+        let inside = tmp.file("proj/a.ts", b"");
+        let picked = tmp.file("elsewhere/b.ts", b"");
+        let mut access = access_with_root(&tmp.path().join("proj"));
+        access.allow_picked(picked.clone());
+        access.clear_root();
+        assert!(matches!(access.authorize(&inside), Err(FsError::OutsideWorkspace)));
+        assert_eq!(access.authorize(&picked).unwrap(), picked);
+        assert!(matches!(access.root(), Err(FsError::NoWorkspace)));
     }
 
     #[test]

@@ -87,7 +87,7 @@
 }
 
 .button:hover {
-  background: #2e2e2e;
+  background: var(--muted-hover);
 }
 
 .button:focus-visible {
@@ -100,8 +100,6 @@
   min-height: 0;
   overflow: auto;
   padding-bottom: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: #ffffff26 transparent;
 }
 
 .tree-row {

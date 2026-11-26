@@ -147,7 +147,7 @@
 }
 
 .cm-find__text-button:hover {
-  background: #2e2e2e;
+  background: var(--muted-hover);
 }
 
 .cm-searchMatch {

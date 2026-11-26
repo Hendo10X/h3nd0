@@ -162,7 +162,7 @@
 
 .agent-card__icon:hover,
 .agent-card__stop:hover {
-  background: #2e2e2e;
+  background: var(--muted-hover);
   color: var(--foreground);
 }
 
@@ -266,7 +266,7 @@
 
 .agent-card__option:hover,
 .review__button:hover {
-  background: #2e2e2e;
+  background: var(--muted-hover);
 }
 
 .agent-card__option--allow {
@@ -282,14 +282,14 @@
   border: 0;
   border-radius: var(--radius-control);
   background: var(--primary-accent);
-  color: #ffffff;
+  color: var(--on-primary);
   font: inherit;
   font-weight: 600;
   cursor: default;
 }
 
 .agent-card__review:hover {
-  background: #4a90ff;
+  background: var(--primary-hover);
 }
 
 /* Review overlay */
@@ -422,11 +422,11 @@
 .review__button--primary {
   border-color: transparent;
   background: var(--primary-accent);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 
 .review__button--primary:hover {
-  background: #4a90ff;
+  background: var(--primary-hover);
 }
 
 .review__main {

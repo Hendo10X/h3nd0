@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 10vh;
-  background: #00000066;
+  background: var(--scrim);
 }
 
 .settings {
@@ -21,8 +21,6 @@
   border-radius: var(--radius-floating);
   background: var(--popover);
   outline: none;
-  scrollbar-width: thin;
-  scrollbar-color: #ffffff26 transparent;
 }
 
 .settings__header {
@@ -240,17 +238,17 @@
 }
 
 .settings__button:hover:not(:disabled) {
-  background: #2e2e2e;
+  background: var(--muted-hover);
 }
 
 .settings__button--primary {
   border-color: transparent;
   background: var(--primary-accent);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 
 .settings__button--primary:hover:not(:disabled) {
-  background: #4a90ff;
+  background: var(--primary-hover);
 }
 
 .settings__button--danger {

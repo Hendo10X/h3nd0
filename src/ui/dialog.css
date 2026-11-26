@@ -6,7 +6,7 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: 18vh;
-  background: #00000066;
+  background: var(--scrim);
 }
 
 .dialog {
@@ -47,17 +47,17 @@
 }
 
 .dialog__button:hover {
-  background: #2e2e2e;
+  background: var(--muted-hover);
 }
 
 .dialog__button--primary {
   border-color: transparent;
   background: var(--primary-accent);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 
 .dialog__button--primary:hover {
-  background: #4a90ff;
+  background: var(--primary-hover);
 }
 
 .dialog__button--danger {

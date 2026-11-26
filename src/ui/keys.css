@@ -1,0 +1,17 @@
+.keys {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+}
+
+.keys__cap {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #ffffff08;
+  color: var(--muted-foreground);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 15px;
+}

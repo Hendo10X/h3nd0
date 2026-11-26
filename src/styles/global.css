@@ -48,3 +48,30 @@ body {
 .app--restoring * {
   transition: none !important;
 }
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+button,
+[role="option"],
+[role="tab"],
+[role="treeitem"] {
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+  }
+}

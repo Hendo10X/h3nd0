@@ -2,6 +2,7 @@ import { For, Match, Show, Switch, createEffect, createSignal } from "solid-js";
 import { Editor } from "../editor/Editor";
 import { FileIcon, FolderIcon } from "../ui/icons";
 import { PixelWordmark } from "../ui/PixelWordmark";
+import { Keys } from "../ui/Keys";
 import { basename, isMac } from "../core/platform";
 import { useWorkspace } from "./context";
 import { isPinned, type LayoutNode, type Pane, type Split } from "./layout";
@@ -277,7 +278,7 @@ function Welcome() {
             {(id) => (
               <button class="welcome__action" onClick={() => ws.runCommand(id)}>
                 <span>{ws.commandTitle(id)}</span>
-                <kbd>{ws.commandShortcut(id) ?? ""}</kbd>
+                <Show when={ws.commandShortcut(id)}>{(combo) => <Keys combo={combo()} />}</Show>
               </button>
             )}
           </For>

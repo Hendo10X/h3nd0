@@ -1,4 +1,5 @@
-import { Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { Show, batch, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { redo, selectAll, undo } from "@codemirror/commands";
@@ -367,6 +368,7 @@ export function App() {
       restored = true;
       return;
     }
+    const restoreStart = performance.now();
     try {
       const state = parseUiState(await loadUiState());
       setSidebarWidth(state.sidebarWidth);
@@ -377,18 +379,33 @@ export function App() {
       setRecentFolders(await loadRecentFolders());
       if (state.lastFolder && (await openRecent(state.lastFolder))) {
         setSidebarOpen(state.sidebarOpen);
-        for (const path of state.openFiles) if (path !== state.activeFile) await openPath(path);
-        if (state.activeFile) await openPath(state.activeFile);
-        for (const path of state.pinnedFiles) {
-          const pane = L.paneContaining(layout().root, path);
-          if (pane && !L.isPinned(pane, path)) setLayout((l) => L.togglePin(l, pane.id, path));
-        }
+        // Read every tab at once, then add them in one batch: only the active file builds an editor.
+        const order = [...state.openFiles.filter((p) => p !== state.activeFile), ...(state.activeFile ? [state.activeFile] : [])];
+        const loaded = await Promise.all(order.map((path) => readTextFile(path).catch(() => null)));
+        batch(() => {
+          for (const file of loaded) if (file) show(file);
+          for (const path of state.pinnedFiles) {
+            const pane = L.paneContaining(layout().root, path);
+            if (pane && !L.isPinned(pane, path)) setLayout((l) => L.togglePin(l, pane.id, path));
+          }
+        });
         setMessage(null);
       }
     } finally {
       restored = true;
       // Two frames: the restored layout paints first with transitions off, so nothing slides in.
-      requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          setReady(true);
+          const marks = {
+            pageStartUnix: Math.round(performance.timeOrigin),
+            restoreStart: Math.round(restoreStart),
+            restoreMs: Math.round(performance.now() - restoreStart),
+            readyAt: Math.round(performance.now()),
+          };
+          void invoke("startup_ready", { marks }).catch(() => {});
+        }),
+      );
     }
   }
   void restoreSession();
@@ -701,7 +718,8 @@ export function App() {
       .map((c) => {
         const hint = shortcutLabel(c.id);
         return hint ? { label: c.title, path: c.id, hint } : { label: c.title, path: c.id };
-      });
+      })
+      .sort((a, b) => a.label.localeCompare(b.label));
 
   const commandTitle = (id: string) => commands.all().find((c) => c.id === id)?.title ?? id;
   const shortcutLabel = (id: string) => {

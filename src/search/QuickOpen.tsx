@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { fuzzyFilter } from "./fuzzy";
 import { FileIcon, FolderIcon } from "../ui/icons";
+import { Keys } from "../ui/Keys";
 import { highlight, positionsToRanges } from "./highlight";
 import "./search.css";
 
@@ -28,7 +29,12 @@ export function QuickOpen(props: QuickOpenProps) {
 
   const placeholder = () =>
     props.placeholder ?? (props.mode === "files" ? "Go to file" : props.mode === "folders" ? "Choose a folder" : "Run a command");
-  const results = createMemo(() => fuzzyFilter(query(), props.items, (item) => item.label, MAX_RESULTS));
+  // Files rank shortest-first even unfiltered; commands keep the caller's alphabetical order.
+  const results = createMemo(() =>
+    props.mode === "commands" && !query().trim()
+      ? props.items.slice(0, MAX_RESULTS).map((item) => ({ item, match: { score: 0, positions: [] as number[] } }))
+      : fuzzyFilter(query(), props.items, (item) => item.label, MAX_RESULTS),
+  );
   createEffect(on(query, () => setSelected(0), { defer: true }));
 
   const restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -108,7 +114,7 @@ export function QuickOpen(props: QuickOpenProps) {
                   <Show when={isFile}>
                     <span class="palette__dir">{highlight(dir, positionsToRanges(positions, 0, dir.length))}</span>
                   </Show>
-                  <Show when={result.item.hint}>{(hint) => <kbd class="palette__hint">{hint()}</kbd>}</Show>
+                  <Show when={result.item.hint}>{(hint) => <Keys class="palette__hint" combo={hint()} />}</Show>
                 </li>
               );
             }}

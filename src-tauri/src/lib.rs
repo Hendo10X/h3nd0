@@ -6,6 +6,7 @@ mod lsp;
 mod recent;
 mod search;
 mod secrets;
+mod startup;
 mod terminal;
 mod trust;
 mod workspace;
@@ -14,6 +15,7 @@ mod workspace;
 mod test_util;
 
 pub fn run() {
+    startup::mark_start();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(workspace::AppState::default())
@@ -21,6 +23,7 @@ pub fn run() {
             use tauri::Manager;
             let dir = app.path().app_config_dir()?;
             app.state::<workspace::AppState>().load_config(&dir);
+            startup::mark_setup();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -51,6 +54,7 @@ pub fn run() {
             workspace::lsp_stop,
             workspace::agent_start,
             workspace::available_agents,
+            startup::startup_ready,
             workspace::secret_status,
             workspace::secret_set,
             workspace::secret_clear,
